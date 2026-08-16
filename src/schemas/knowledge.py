@@ -63,7 +63,7 @@ class CVAnalysisResponse(BaseModel):
     education: List[Dict[str, Any]]
     skills: List[Dict[str, Any]]
     projects: List[Dict[str, Any]]
-    certifications: List[str]
+    certifications: List[Any]
     languages: List[Dict[str, Any]]
     
     # Analysis results

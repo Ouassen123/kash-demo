@@ -80,6 +80,8 @@ async def analyze_interview(
         )
         db.add(habits_assessment)
 
+        assessment_id = str(assessment.id)
+
         assessment.result_data = serialized_result
         assessment.raw_score = analysis.composite_score
         assessment.normalized_score = analysis.composite_score
@@ -87,18 +89,23 @@ async def analyze_interview(
         assessment.status = "completed"
         assessment.completed_at = analysis.created_at
 
+        logger.info("Persisting completed Habits analysis for assessment %s", assessment_id)
         db.commit()
-        db.refresh(assessment)
-        db.refresh(habits_assessment)
 
-        return analysis
+        logger.info("Building API response for completed Habits analysis %s", assessment_id)
+        response = InterviewAnalysisResponse.model_validate(serialized_result)
+        logger.info("Built API response for completed Habits analysis %s", assessment_id)
+        return response
 
     except HTTPException:
-        if assessment is not None:
+        transaction = db.get_transaction()
+        if assessment is not None and transaction is not None and transaction.is_active:
             db.rollback()
         raise
     except Exception as exc:
-        db.rollback()
+        transaction = db.get_transaction()
+        if transaction is not None and transaction.is_active:
+            db.rollback()
         logger.error("Interview analysis failed for user %s: %s", current_user.id, exc)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,

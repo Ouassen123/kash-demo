@@ -141,10 +141,17 @@ export interface HabitsInterviewAnswer {
   answer_text: string;
 }
 
+export interface BrowserAttentionEvent {
+  event_type: 'visibility_hidden' | 'visibility_visible' | 'window_blur' | 'window_focus';
+  occurred_at_ms: number;
+  page?: string;
+}
+
 export interface HabitsInterviewRequest {
   answers: HabitsInterviewAnswer[];
   audio_base64?: string | null;
   video_frames_base64?: string[] | null;
+  browser_attention_events?: BrowserAttentionEvent[];
   industry?: string | null;
 }
 
@@ -186,6 +193,13 @@ export interface HabitsInterviewAnalysisResponse {
   behavioral_profile: HabitsBehavioralProfile;
   processing_time_ms: number;
   modalities_used: string[];
+  attention_summary?: {
+    browser_attention_events: number;
+    face_missing_ratio: number;
+    phone_suspected: boolean;
+    head_direction_summary: Record<string, number>;
+    alerts: string[];
+  } | null;
   created_at: string;
 }
 

@@ -1,5 +1,6 @@
 import uuid
 from datetime import datetime
+from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
@@ -58,7 +59,7 @@ def client(db_session, test_user):
             pass
 
     def override_get_current_user():
-        return test_user
+        return SimpleNamespace(id=test_user.id)
 
     app.dependency_overrides[get_db] = override_get_db
     app.dependency_overrides[get_current_user] = override_get_current_user

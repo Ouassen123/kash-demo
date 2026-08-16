@@ -16,6 +16,7 @@ from src.modules.habits.scoring.relevance_scorer import RelevanceScorer
 from src.modules.habits.interview_analyzer import InterviewAnalyzer
 from src.modules.habits.schemas.interview_schemas import (
     BehavioralProfile,
+    BrowserAttentionEvent,
     EmotionMetric,
     InterviewAnalysisRequest,
     InterviewAnalysisResponse,
@@ -151,6 +152,7 @@ class HabitsService:
         face_stress_indicator = 0.0
         voice_confidence_score: Optional[float] = None
         face_confidence_score: Optional[float] = None
+        attention_summary = self._build_attention_summary(request)
 
         # ── 4. Confidence (textual) ────────────────────────
         text_confidence_score = self._text_confidence_score(answer_texts)
@@ -243,6 +245,7 @@ class HabitsService:
             behavioral_profile=behavioral_profile,
             processing_time_ms=round(elapsed_ms, 1),
             modalities_used=modalities_used,
+            attention_summary=attention_summary,
             created_at=datetime.utcnow(),
         )
 
@@ -411,6 +414,142 @@ class HabitsService:
             improvements.append("Continuer à affiner la précision et la profondeur des réponses")
 
         return strengths, improvements
+
+    def _build_attention_summary(self, request: InterviewAnalysisRequest) -> Dict[str, object] | None:
+        """Summarize browser attention and webcam surveillance signals."""
+        browser_events = request.browser_attention_events or []
+        browser_attention_count = len(browser_events)
+
+        event_counts: Dict[str, int] = {}
+        for event in browser_events:
+            event_counts[event.event_type] = event_counts.get(event.event_type, 0) + 1
+
+        face_missing_ratio = 0.0
+        phone_suspected = False
+        head_direction_summary: Dict[str, int] = {}
+        alerts: List[str] = []
+
+        if request.video_frames_base64:
+            try:
+                surveillance = self._analyze_attention_from_frames(request.video_frames_base64)
+                face_missing_ratio = float(surveillance.get("face_missing_ratio", 0.0))
+                phone_suspected = bool(surveillance.get("phone_suspected", False))
+                head_direction_summary = surveillance.get("head_direction_summary", {}) or {}
+                alerts.extend(surveillance.get("alerts", []) or [])
+            except Exception as exc:
+                logger.warning("Attention surveillance analysis failed: %s", exc)
+
+        if browser_attention_count > 0:
+            alerts.append(f"{browser_attention_count} browser attention event(s) detected")
+        if event_counts.get("visibility_hidden", 0) > 0 or event_counts.get("window_blur", 0) > 0:
+            alerts.append("Browser focus changed during the interview")
+        if phone_suspected:
+            alerts.append("Possible phone usage or repeated camera loss detected")
+
+        if not alerts and face_missing_ratio <= 0.0 and browser_attention_count == 0:
+            return None
+
+        return {
+            "browser_attention_events": browser_attention_count,
+            "event_breakdown": event_counts,
+            "face_missing_ratio": round(face_missing_ratio, 3),
+            "phone_suspected": phone_suspected,
+            "head_direction_summary": head_direction_summary,
+            "alerts": alerts,
+        }
+
+    def _analyze_attention_from_frames(self, frames_base64: List[str]) -> Dict[str, object]:
+        """Derive coarse attention signals from webcam frames.
+
+        The result is heuristic, but it gives a practical signal for left/right/
+        up/down head movement and prolonged face loss in the interview feed.
+        """
+        import base64
+        import binascii
+
+        import cv2
+        import numpy as np
+
+        cascade_path = cv2.data.haarcascades + "haarcascade_frontalface_default.xml"
+        face_cascade = cv2.CascadeClassifier(cascade_path)
+
+        if face_cascade.empty():
+            return {"face_missing_ratio": 1.0, "phone_suspected": False, "head_direction_summary": {}, "alerts": ["Face detector unavailable"]}
+
+        face_missing = 0
+        head_direction_summary: Dict[str, int] = {"left": 0, "right": 0, "up": 0, "down": 0, "center": 0}
+        alerts: List[str] = []
+        last_center: Optional[Tuple[float, float]] = None
+        consecutive_missing = 0
+        phone_suspected = False
+
+        for frame_b64 in frames_base64:
+            if not frame_b64:
+                continue
+            try:
+                if "," in frame_b64 and frame_b64.strip().startswith("data:"):
+                    frame_b64 = frame_b64.split(",", 1)[1]
+                raw = base64.b64decode(frame_b64 + ("=" * (-len(frame_b64) % 4)))
+                arr = np.frombuffer(raw, dtype=np.uint8)
+                frame = cv2.imdecode(arr, cv2.IMREAD_COLOR)
+                if frame is None:
+                    continue
+
+                gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+                faces = face_cascade.detectMultiScale(gray, scaleFactor=1.1, minNeighbors=5, minSize=(60, 60))
+                if len(faces) == 0:
+                    face_missing += 1
+                    consecutive_missing += 1
+                    continue
+
+                consecutive_missing = 0
+                face = max(faces, key=lambda box: box[2] * box[3])
+                x, y, w, h = face
+                center_x = x + (w / 2.0)
+                center_y = y + (h / 2.0)
+                frame_h, frame_w = frame.shape[:2]
+                rel_x = center_x / max(1.0, frame_w)
+                rel_y = center_y / max(1.0, frame_h)
+
+                if rel_x < 0.42:
+                    head_direction_summary["left"] += 1
+                elif rel_x > 0.58:
+                    head_direction_summary["right"] += 1
+                else:
+                    head_direction_summary["center"] += 1
+
+                if rel_y < 0.42:
+                    head_direction_summary["up"] += 1
+                elif rel_y > 0.58:
+                    head_direction_summary["down"] += 1
+
+                if last_center is not None:
+                    delta_x = center_x - last_center[0]
+                    delta_y = center_y - last_center[1]
+                    if abs(delta_x) > abs(delta_y) and abs(delta_x) > frame_w * 0.08:
+                        head_direction_summary["right" if delta_x > 0 else "left"] += 1
+                    elif abs(delta_y) > frame_h * 0.08:
+                        head_direction_summary["down" if delta_y > 0 else "up"] += 1
+
+                last_center = (center_x, center_y)
+            except (binascii.Error, ValueError, cv2.error):
+                continue
+
+        total_frames = max(1, len(frames_base64))
+        face_missing_ratio = face_missing / total_frames
+        if face_missing_ratio > 0.45 or consecutive_missing >= 3:
+            phone_suspected = True
+            alerts.append("Face missing on a large portion of frames")
+
+        if head_direction_summary.get("left", 0) + head_direction_summary.get("right", 0) + head_direction_summary.get("up", 0) + head_direction_summary.get("down", 0) > 0:
+            alerts.append("Head movement detected from webcam frames")
+
+        return {
+            "face_missing_ratio": face_missing_ratio,
+            "phone_suspected": phone_suspected,
+            "head_direction_summary": head_direction_summary,
+            "alerts": alerts,
+        }
 
     def _combined_confidence_score(self, text_confidence_score: float, voice_metrics: VoiceMetrics) -> float:
         """Combine textual confidence with voice prosody indicators."""

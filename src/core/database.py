@@ -30,7 +30,7 @@ else:
     )
 
 # Create session factory
-SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine, expire_on_commit=False)
 
 # Base class for models
 Base = declarative_base()
@@ -55,7 +55,12 @@ def get_db() -> Generator[Session, None, None]:
         yield db
     except Exception as e:
         logger.error(f"Database session error: {e}")
-        db.rollback()
+        transaction = db.get_transaction()
+        if transaction is not None and transaction.is_active:
+            try:
+                db.rollback()
+            except Exception as rollback_error:
+                logger.warning(f"Database rollback failed during cleanup: {rollback_error}")
         raise
     finally:
         db.close()

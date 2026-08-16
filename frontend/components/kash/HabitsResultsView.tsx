@@ -35,6 +35,16 @@ function getMetricTone(score: number): string {
   return 'text-rose-300';
 }
 
+function formatPercent(value: number | undefined | null): string {
+  if (value == null || Number.isNaN(value)) return '—';
+  return `${Math.round(value)}%`;
+}
+
+function formatCount(value: number | undefined | null): string {
+  if (value == null || Number.isNaN(value)) return '—';
+  return `${Math.round(value)}`;
+}
+
 function Gauge({ label, value, accent, animate }: { label: string; value: number; accent: string; animate: boolean }) {
   const percent = Math.max(0, Math.min(100, value));
   const colorClass = getMetricTone(percent);
@@ -146,6 +156,9 @@ export function HabitsResultsView({ analysis, className }: HabitsResultsViewProp
   const improvementAreas = analysis.improvement_areas?.length
     ? analysis.improvement_areas
     : ['Continuer à affiner la précision et la profondeur des réponses'];
+  const attentionSummary = analysis.attention_summary ?? null;
+  const modalities = analysis.modalities_used?.length ? analysis.modalities_used : ['text'];
+  const voiceMetrics = analysis.voice_metrics ?? null;
 
   useEffect(() => {
     const timer = window.setTimeout(() => setAnimate(true), 120);
@@ -189,7 +202,72 @@ export function HabitsResultsView({ analysis, className }: HabitsResultsViewProp
         ))}
       </div>
 
-      <div className="relative mt-6 grid gap-6 xl:grid-cols-[1.25fr,0.75fr]">
+      <section className="relative mt-6 rounded-[32px] border border-slate-200/80 bg-white/80 p-6 shadow-lg shadow-indigo-500/5 backdrop-blur-md transition-all duration-700 ease-out dark:border-slate-800 dark:bg-slate-950/45">
+        <div className="flex items-center gap-2">
+          <Sparkles className="h-4 w-4 text-cyan-500 dark:text-cyan-300" />
+          <p className="text-sm font-semibold text-slate-900 dark:text-white">Rapport final multimodal</p>
+        </div>
+
+        <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+          <article className="rounded-2xl border border-slate-200/80 bg-white/80 p-4 shadow-sm shadow-indigo-500/5 dark:border-slate-800 dark:bg-slate-950/50">
+            <p className="text-[11px] uppercase tracking-[0.3em] text-slate-500 dark:text-slate-400">Modèles utilisés</p>
+            <p className="mt-2 text-lg font-semibold text-slate-900 dark:text-white">{modalities.length}</p>
+            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{modalities.join(' · ')}</p>
+          </article>
+
+          <article className="rounded-2xl border border-slate-200/80 bg-white/80 p-4 shadow-sm shadow-indigo-500/5 dark:border-slate-800 dark:bg-slate-950/50">
+            <p className="text-[11px] uppercase tracking-[0.3em] text-slate-500 dark:text-slate-400">Voix</p>
+            <p className="mt-2 text-lg font-semibold text-slate-900 dark:text-white">
+              {voiceMetrics ? `${Math.round(voiceMetrics.fluency_score)} / 100` : '—'}
+            </p>
+            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+              Débit {voiceMetrics ? Math.round(voiceMetrics.speech_rate) : '—'} wpm · Pause {voiceMetrics ? formatPercent(voiceMetrics.pause_ratio * 100) : '—'}
+            </p>
+          </article>
+
+          <article className="rounded-2xl border border-slate-200/80 bg-white/80 p-4 shadow-sm shadow-indigo-500/5 dark:border-slate-800 dark:bg-slate-950/50">
+            <p className="text-[11px] uppercase tracking-[0.3em] text-slate-500 dark:text-slate-400">Attention navigateur</p>
+            <p className="mt-2 text-lg font-semibold text-slate-900 dark:text-white">
+              {attentionSummary ? formatCount(attentionSummary.browser_attention_events) : '—'} événements
+            </p>
+            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+              Face manquante {attentionSummary ? formatPercent(attentionSummary.face_missing_ratio * 100) : '—'}
+            </p>
+          </article>
+
+          <article className="rounded-2xl border border-slate-200/80 bg-white/80 p-4 shadow-sm shadow-indigo-500/5 dark:border-slate-800 dark:bg-slate-950/50">
+            <p className="text-[11px] uppercase tracking-[0.3em] text-slate-500 dark:text-slate-400">Téléphone / alertes</p>
+            <p className="mt-2 text-lg font-semibold text-slate-900 dark:text-white">
+              {attentionSummary?.phone_suspected ? 'Suspecté' : 'Non détecté'}
+            </p>
+            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+              {attentionSummary?.alerts?.length ? `${attentionSummary.alerts.length} alerte(s)` : 'Aucune alerte majeure'}
+            </p>
+          </article>
+        </div>
+
+        {attentionSummary?.alerts?.length ? (
+          <div className="mt-4 rounded-2xl border border-amber-200/70 bg-amber-500/10 p-4 dark:border-amber-900/40 dark:bg-amber-500/8">
+            <p className="text-[11px] uppercase tracking-[0.35em] text-amber-700/80 dark:text-amber-200/70">Alertes attention</p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {attentionSummary.alerts.map((alert) => (
+                <span
+                  key={alert}
+                  className="rounded-full border border-amber-300/25 bg-white/80 px-3 py-1.5 text-sm text-amber-700 dark:bg-slate-950/45 dark:text-amber-200"
+                >
+                  {alert}
+                </span>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <div className="mt-4 rounded-2xl border border-emerald-200/70 bg-emerald-500/10 p-4 dark:border-emerald-900/40 dark:bg-emerald-500/8">
+            <p className="text-sm font-medium text-emerald-800 dark:text-emerald-200">Aucune alerte attention majeure détectée.</p>
+          </div>
+        )}
+      </section>
+
+      <div className="relative mt-6 grid gap-4 xl:grid-cols-[1.25fr,0.75fr]">
         <EmotionRadar emotions={analysis.emotions_detected ?? []} animate={animate} />
 
         <section className="rounded-[32px] border border-slate-200/80 bg-white/70 p-6 shadow-lg shadow-indigo-500/5 backdrop-blur-md transition-all duration-700 ease-out dark:border-slate-800 dark:bg-slate-900/40">

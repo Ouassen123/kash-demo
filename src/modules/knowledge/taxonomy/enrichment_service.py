@@ -69,6 +69,9 @@ class EnrichmentService:
             if section in analysis and analysis[section]:
                 # Check if section has taxonomy data
                 for item in analysis[section]:
+                    if not isinstance(item, dict):
+                        continue
+
                     if any(key.startswith(("esco_", "onet_")) for key in item.keys()):
                         enriched_sections.append(section)
                         break

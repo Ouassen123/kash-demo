@@ -34,6 +34,17 @@ class InterviewAnswer(BaseModel):
     )
 
 
+class BrowserAttentionEvent(BaseModel):
+    """A browser attention event captured during the interview."""
+
+    event_type: str = Field(
+        ...,
+        description="Type d'événement: visibility_hidden, visibility_visible, window_blur, window_focus",
+    )
+    occurred_at_ms: float = Field(..., ge=0.0, description="Timestamp relatif en millisecondes")
+    page: Optional[str] = Field(default=None, description="URL ou route observée")
+
+
 class InterviewAnalysisRequest(BaseModel):
     """Payload for POST /interview/analyze."""
 
@@ -73,6 +84,10 @@ class InterviewAnalysisRequest(BaseModel):
         default=None,
         max_length=30,
         description="Frames vidéo encodées en base64 (JPEG) pour analyse faciale",
+    )
+    browser_attention_events: Optional[List[BrowserAttentionEvent]] = Field(
+        default=None,
+        description="Événements d'attention navigateur capturés pendant l'entretien",
     )
     industry: Optional[str] = Field(
         default="technology",
@@ -312,6 +327,10 @@ class InterviewAnalysisResponse(BaseModel):
     modalities_used: List[str] = Field(
         ...,
         description="Modalités analysées: ['text'], ['text', 'voice'], ou ['text', 'voice', 'face']",
+    )
+    attention_summary: Optional[Dict[str, object]] = Field(
+        default=None,
+        description="Résumé des signaux d'attention et de surveillance",
     )
     created_at: datetime = Field(
         ...,

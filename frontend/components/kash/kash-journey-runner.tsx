@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Brain, FileText, Video, Code, CheckCircle2, Circle, Loader2 } from 'lucide-react';
+import { Brain, FileText, Video, Code, CheckCircle2, Circle, Loader2, Mic, Sparkles } from 'lucide-react';
 
 import {
   analyzeHabitsInterview,
@@ -11,10 +11,12 @@ import {
   API_BASE_URL,
 } from '@/lib/api';
 import type {
+  BrowserAttentionEvent,
   HabitsInterviewAnalysisResponse,
   HabitsInterviewAnswer,
 } from '@/lib/types';
 import { WebcamAudioRecorder } from './WebcamAudioRecorder';
+import type { FaceTrackingStatus, WebcamAudioRecorderHandle } from './WebcamAudioRecorder';
 import { HabitsResultsView } from './HabitsResultsView';
 
 const interviewQuestions = [
@@ -166,6 +168,38 @@ export function KashJourneyRunner() {
     }
   }, [attitudeDone]);
 
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+
+    const pushAttentionEvent = (eventType: BrowserAttentionEvent['event_type']) => {
+      setBrowserAttentionEvents((previous) => [
+        ...previous,
+        {
+          event_type: eventType,
+          occurred_at_ms: window.performance.now(),
+          page: window.location.pathname,
+        },
+      ]);
+    };
+
+    const handleVisibilityChange = () => {
+      pushAttentionEvent(document.hidden ? 'visibility_hidden' : 'visibility_visible');
+    };
+
+    const handleBlur = () => pushAttentionEvent('window_blur');
+    const handleFocus = () => pushAttentionEvent('window_focus');
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('blur', handleBlur);
+    window.addEventListener('focus', handleFocus);
+
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('blur', handleBlur);
+      window.removeEventListener('focus', handleFocus);
+    };
+  }, []);
+
   async function handleSubmitPsychometric(e: FormEvent) {
     e.preventDefault();
     const answered = Object.keys(psyAnswers).length;
@@ -216,6 +250,14 @@ export function KashJourneyRunner() {
   const [currentInterviewIndex, setCurrentInterviewIndex] = useState(0);
   const [interviewAnalysis, setInterviewAnalysis] = useState<HabitsInterviewAnalysisResponse | null>(null);
   const [interviewAnalysisLoading, setInterviewAnalysisLoading] = useState(false);
+  const [browserAttentionEvents, setBrowserAttentionEvents] = useState<BrowserAttentionEvent[]>([]);
+  const [currentInterviewDraft, setCurrentInterviewDraft] = useState('');
+  const interviewRecorderRef = useRef<WebcamAudioRecorderHandle | null>(null);
+  const [pendingFinalAnalysis, setPendingFinalAnalysis] = useState(false);
+  const pendingFinalResponsesRef = useRef<InterviewQuestionState[] | null>(null);
+  const [voiceActivityStamp, setVoiceActivityStamp] = useState(0);
+  const [interviewRecorderRunning, setInterviewRecorderRunning] = useState(false);
+  const [faceTrackingStatus, setFaceTrackingStatus] = useState<FaceTrackingStatus>('searching');
 
   // Continuous recording: single recorder for all questions
   const [continuousAudioSegments, setContinuousAudioSegments] = useState<string[]>([]);
@@ -238,12 +280,37 @@ export function KashJourneyRunner() {
   const currentInterviewResponse = interviewResponses[currentInterviewIndex] ?? null;
   const completedCount = [attitudeDone, knowledgeDone, interviewDone, skillsDone].filter(Boolean).length;
   const allDone = completedCount === 4;
+  const currentInterviewTranscript = currentInterviewDraft.trim();
+  const currentInterviewWordCount = currentInterviewTranscript ? currentInterviewTranscript.split(/\s+/).filter(Boolean).length : 0;
+  const voiceDetected = interviewRecorderRunning || currentInterviewWordCount > 0;
+  const voiceBadgeClass = voiceDetected
+    ? 'border-emerald-400/30 bg-emerald-500/15 text-emerald-100'
+    : 'border-rose-400/30 bg-rose-500/10 text-rose-100';
+  const latestBrowserAttentionEvent = browserAttentionEvents[browserAttentionEvents.length - 1] ?? null;
+  const latestBrowserAttentionElapsed = latestBrowserAttentionEvent
+    ? Math.max(0, Math.round((Date.now() - latestBrowserAttentionEvent.occurred_at_ms) / 1000))
+    : null;
+  const attentionStatus = useMemo(() => {
+    if (browserAttentionEvents.length > 0) return 'off_focus';
+    if (faceTrackingStatus === 'missing') return 'face_missing';
+    if (faceTrackingStatus === 'moving') return 'moving';
+    if (faceTrackingStatus === 'detected' && interviewRecorderRunning) return 'ok';
+    if (faceTrackingStatus === 'unsupported') return 'unsupported';
+    return 'searching';
+  }, [browserAttentionEvents.length, faceTrackingStatus, interviewRecorderRunning]);
+  const attentionBadgeClass = attentionStatus === 'ok'
+    ? 'border-emerald-400/30 bg-emerald-500/15 text-emerald-100'
+    : attentionStatus === 'moving'
+      ? 'border-cyan-400/30 bg-cyan-500/15 text-cyan-100'
+      : attentionStatus === 'face_missing'
+        ? 'border-rose-400/30 bg-rose-500/10 text-rose-100'
+        : attentionStatus === 'off_focus'
+          ? 'border-amber-400/30 bg-amber-500/15 text-amber-100'
+          : 'border-white/10 bg-white/5 text-white/70';
 
   const interviewReady = useMemo(() => {
-    if (!currentInterviewResponse) return false;
-    // Ready if text answer is long enough OR audio was captured
-    return currentInterviewResponse.answer_text.trim().length >= 10 || (currentInterviewResponse.audio_base64 !== null);
-  }, [currentInterviewResponse]);
+    return currentInterviewTranscript.length >= 10;
+  }, [currentInterviewTranscript]);
 
   const updateCurrentInterviewResponse = useCallback((patch: Partial<InterviewQuestionState>) => {
     setInterviewResponses((previous) =>
@@ -258,29 +325,36 @@ export function KashJourneyRunner() {
     );
   }, [currentInterviewIndex]);
 
-  const handleInterviewCaptureComplete = useCallback((audioBase64: string, videoFramesBase64: string[]) => {
-    // Accumulate segments for continuous recording
-    setContinuousAudioSegments((prev) => audioBase64 ? [...prev, audioBase64] : prev);
-    setContinuousVideoFrames((prev) => [...prev, ...videoFramesBase64]);
-    updateCurrentInterviewResponse({
-      audio_base64: audioBase64 || null,
-      video_frames_base64: videoFramesBase64,
-    });
-    setIsRecordingActive(false);
-  }, [updateCurrentInterviewResponse]);
+  const handleInterviewTranscriptChange = useCallback((transcript: string) => {
+    setCurrentInterviewDraft(transcript);
+    setVoiceActivityStamp(Date.now());
+  }, []);
 
-  const submitHabitsInterview = useCallback(async () => {
+  const handleInterviewRecordingStateChange = useCallback((isRecording: boolean) => {
+    setInterviewRecorderRunning(isRecording);
+  }, []);
+
+  const handleFaceDetectionChange = useCallback((status: FaceTrackingStatus) => {
+    setFaceTrackingStatus(status);
+  }, []);
+
+  const submitHabitsInterview = useCallback(async (
+    responsesOverride?: InterviewQuestionState[],
+    finalAudioBase64?: string,
+    finalVideoFramesBase64: string[] = [],
+  ) => {
     setInterviewAnalysisLoading(true);
     setError(null);
     try {
-      const answers = interviewResponses.map((response) => ({
+      const sourceResponses = responsesOverride ?? interviewResponses;
+      const answers = sourceResponses.map((response) => ({
         question_id: response.question_id,
         question_text: response.question_text,
-        answer_text: response.answer_text.trim(),
+        answer_text: response.answer_text.trim() || 'Réponse vocale transcrite automatiquement',
       }));
       // Use accumulated audio segments from continuous recording
-      const audioSegments = continuousAudioSegments.filter(Boolean);
-      const videoFramesBase64 = continuousVideoFrames.slice(-30);
+      const audioSegments = [...continuousAudioSegments.filter(Boolean), ...(finalAudioBase64 ? [finalAudioBase64] : [])];
+      const videoFramesBase64 = [...continuousVideoFrames, ...finalVideoFramesBase64].slice(-30);
       const audio_base64 = audioSegments.length > 0
         ? await mergeAudioBase64SegmentsToBase64(audioSegments)
         : '';
@@ -289,6 +363,7 @@ export function KashJourneyRunner() {
         answers,
         audio_base64,
         video_frames_base64: videoFramesBase64,
+        browser_attention_events: browserAttentionEvents,
         industry: 'technology',
       });
 
@@ -299,19 +374,43 @@ export function KashJourneyRunner() {
     } finally {
       setInterviewAnalysisLoading(false);
     }
-  }, [interviewResponses, continuousAudioSegments, continuousVideoFrames]);
+  }, [browserAttentionEvents, continuousAudioSegments, continuousVideoFrames, interviewResponses]);
+
+  const handleInterviewCaptureComplete = useCallback((audioBase64: string, videoFramesBase64: string[]) => {
+    // Accumulate segments for continuous recording
+    setContinuousAudioSegments((prev) => audioBase64 ? [...prev, audioBase64] : prev);
+    setContinuousVideoFrames((prev) => [...prev, ...videoFramesBase64]);
+    setIsRecordingActive(false);
+    if (pendingFinalAnalysis) {
+      setPendingFinalAnalysis(false);
+      void submitHabitsInterview(pendingFinalResponsesRef.current ?? undefined, audioBase64, videoFramesBase64);
+      pendingFinalResponsesRef.current = null;
+    }
+  }, [pendingFinalAnalysis, submitHabitsInterview]);
 
   const handleNextInterviewQuestion = useCallback(async () => {
     if (!currentInterviewResponse || !currentInterviewQuestion) return;
     if (!interviewReady) return;
 
+    updateCurrentInterviewResponse({
+      answer_text: currentInterviewDraft.trim(),
+    });
+
     if (currentInterviewIndex < interviewQuestions.length - 1) {
+      interviewRecorderRef.current?.resetTranscript();
+      setCurrentInterviewDraft('');
       setCurrentInterviewIndex((value) => value + 1);
       return;
     }
 
-    await submitHabitsInterview();
-  }, [currentInterviewIndex, currentInterviewQuestion, currentInterviewResponse, interviewReady, submitHabitsInterview]);
+    pendingFinalResponsesRef.current = interviewResponses.map((response, index) => (
+      index === currentInterviewIndex
+        ? { ...response, answer_text: currentInterviewDraft.trim() }
+        : response
+    ));
+    setPendingFinalAnalysis(true);
+    interviewRecorderRef.current?.stopRecording();
+  }, [currentInterviewDraft, currentInterviewIndex, currentInterviewQuestion, currentInterviewResponse, interviewReady, interviewResponses, updateCurrentInterviewResponse]);
 
   async function handleUploadCv(e: FormEvent) {
     e.preventDefault();
@@ -611,7 +710,7 @@ export function KashJourneyRunner() {
             </div>
             <div>
               <p className="text-sm font-bold text-white">Habits — Entretien comportemental</p>
-              <p className="text-xs text-white/60">Enregistrement continu. Réponds par texte, oral, ou les deux. La caméra reste active pendant tout l'entretien.</p>
+              <p className="text-xs text-white/60">Réponds uniquement à l’oral. La transcription s’affiche automatiquement et la caméra reste active pendant tout l’entretien.</p>
             </div>
           </div>
           <span className="rounded-full border border-white/20 bg-white/5 px-3 py-1 text-[11px] text-white/70">
@@ -631,8 +730,18 @@ export function KashJourneyRunner() {
             <WebcamAudioRecorder
               key="continuous-habits-recorder"
               title="Habits — Enregistrement continu"
+              ref={interviewRecorderRef}
+              onTranscriptChange={handleInterviewTranscriptChange}
+              onRecordingStateChange={handleInterviewRecordingStateChange}
+              onFaceDetectionChange={handleFaceDetectionChange}
               onCaptureComplete={handleInterviewCaptureComplete}
             />
+
+            {browserAttentionEvents.length > 0 && (
+              <div className="rounded-xl border border-amber-400/30 bg-amber-500/10 p-3 text-xs text-amber-100">
+                Attention détectée : {browserAttentionEvents.length} événement(s) de focus/onglet hors entretien.
+              </div>
+            )}
 
             {continuousAudioSegments.length > 0 && (
               <div className="rounded-xl bg-habits/10 border border-habits/30 p-2 text-xs text-habits">
@@ -648,37 +757,138 @@ export function KashJourneyRunner() {
                 <p className="text-sm font-medium text-white">{currentInterviewQuestion.question_text}</p>
               </div>
 
-              <label className="block space-y-2 text-xs text-white/70">
-                <span>Réponse (texte et/ou oral)</span>
-                <textarea
-                  value={currentInterviewResponse.answer_text}
-                  onChange={(e) => {
-                    updateCurrentInterviewResponse({ answer_text: e.target.value });
-                  }}
-                  className="w-full rounded-2xl border border-white/15 bg-white/5 p-3 text-sm text-white outline-none transition focus:border-habits/50"
-                  rows={4}
-                  placeholder="Tape ta réponse ici, ou réponds oralement avec le recorder ci-dessus, ou les deux..."
-                />
-              </label>
+              <div className="rounded-xl border border-white/10 bg-white/5 p-3 text-xs text-white/70 space-y-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-[11px] font-semibold ${voiceBadgeClass}`}>
+                    <span className={`h-2.5 w-2.5 rounded-full ${voiceDetected ? 'bg-emerald-300 animate-pulse' : 'bg-rose-300'}`} />
+                    {voiceDetected ? 'Voix détectée' : 'En attente de voix'}
+                  </span>
+                  <span className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-[11px] font-semibold ${
+                    faceTrackingStatus === 'detected' || faceTrackingStatus === 'moving'
+                      ? 'border-emerald-400/30 bg-emerald-500/15 text-emerald-100'
+                      : faceTrackingStatus === 'missing'
+                        ? 'border-rose-400/30 bg-rose-500/10 text-rose-100'
+                        : 'border-white/10 bg-white/5 text-white/70'
+                  }`}>
+                    <span className={`h-2.5 w-2.5 rounded-full ${faceTrackingStatus === 'detected' ? 'bg-emerald-300' : faceTrackingStatus === 'moving' ? 'bg-cyan-300 animate-pulse' : faceTrackingStatus === 'missing' ? 'bg-rose-300' : 'bg-slate-400'}`} />
+                    {faceTrackingStatus === 'detected'
+                      ? 'Visage détecté'
+                      : faceTrackingStatus === 'moving'
+                        ? 'Visage en mouvement'
+                        : faceTrackingStatus === 'missing'
+                          ? 'Visage absent'
+                          : faceTrackingStatus === 'unsupported'
+                            ? 'Visage non supporté'
+                            : 'Recherche visage'}
+                  </span>
+                  <span className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-[11px] font-semibold ${attentionBadgeClass}`}>
+                    <span className={`h-2.5 w-2.5 rounded-full ${
+                      attentionStatus === 'ok'
+                        ? 'bg-emerald-300 animate-pulse'
+                        : attentionStatus === 'moving'
+                          ? 'bg-cyan-300 animate-pulse'
+                          : attentionStatus === 'face_missing'
+                            ? 'bg-rose-300'
+                            : attentionStatus === 'off_focus'
+                              ? 'bg-amber-300 animate-pulse'
+                              : 'bg-slate-400'
+                    }`} />
+                    {attentionStatus === 'ok'
+                      ? 'Attention OK'
+                      : attentionStatus === 'moving'
+                        ? 'Attention en mouvement'
+                        : attentionStatus === 'face_missing'
+                          ? 'Attention réduite'
+                          : attentionStatus === 'off_focus'
+                            ? 'Hors focus'
+                            : attentionStatus === 'unsupported'
+                              ? 'Attention non supportée'
+                              : 'Analyse attention'}
+                  </span>
+                  <span className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-black/20 px-3 py-1 text-[11px] text-white/70">
+                    <Sparkles className={`h-3.5 w-3.5 text-cyan-300 ${voiceActivityStamp ? 'animate-pulse' : ''}`} />
+                    {currentInterviewWordCount} mot{currentInterviewWordCount > 1 ? 's' : ''}
+                  </span>
+                </div>
+                <p className="flex items-center gap-2 text-white/50 uppercase tracking-widest">
+                  <Sparkles className="h-3.5 w-3.5 text-cyan-300" />
+                  Transcription reconnue en continu
+                </p>
+                <p className="mt-2 text-sm text-white/90">
+                  {currentInterviewTranscript || 'Aucune transcription pour le moment. Lance l’enregistrement puis parle : le texte peut arriver avec un petit délai selon le navigateur.'}
+                </p>
+                <div className="flex items-center gap-1.5 pt-1">
+                  <span className={`h-2 w-2 rounded-full ${voiceDetected ? 'bg-emerald-300 animate-pulse' : 'bg-rose-300'}`} />
+                  <span className="h-1.5 w-10 rounded-full bg-white/10 overflow-hidden">
+                    <span className={`block h-full rounded-full ${voiceDetected ? 'bg-emerald-300 w-full animate-pulse' : 'bg-rose-300 w-2/3'}`} />
+                  </span>
+                  <span className="text-[11px] text-white/45">test micro</span>
+                </div>
+                <div className="flex items-center justify-between gap-3 rounded-lg border border-white/10 bg-black/20 px-3 py-2">
+                  <div>
+                    <p className={`text-[11px] font-semibold ${voiceDetected ? 'text-emerald-200' : 'text-rose-200'}`}>
+                      {voiceDetected ? 'Micro en écoute' : 'Micro en attente'}
+                    </p>
+                    <p className="text-[10px] text-white/40">
+                      {voiceDetected ? 'La transcription reçoit du texte en continu, avec une légère latence possible' : 'Parle pour voir le texte apparaître ici'}
+                    </p>
+                  </div>
+                  <div className="flex items-end gap-1.5 h-6" aria-hidden="true">
+                    {[0, 1, 2].map((bar) => (
+                      <span
+                        key={bar}
+                        className={`w-1.5 rounded-full transition-all duration-300 ${
+                          voiceDetected
+                            ? 'bg-emerald-300 animate-pulse'
+                            : 'bg-rose-300/40'
+                        }`}
+                        style={{
+                          height: voiceDetected
+                            ? `${50 + bar * 22}%`
+                            : `${22 + bar * 10}%`,
+                          animationDelay: voiceDetected ? `${bar * 120}ms` : '0ms',
+                        }}
+                      />
+                    ))}
+                  </div>
+                </div>
+
+                <div className="rounded-lg border border-white/10 bg-black/20 px-3 py-2 text-[11px] text-white/70">
+                  <p className="font-semibold text-white/80">Signal attention</p>
+                  <p className="mt-1 text-white/50">
+                    {latestBrowserAttentionEvent
+                      ? `${latestBrowserAttentionEvent.event_type ?? 'focus'} · il y a ${latestBrowserAttentionElapsed ?? 0}s`
+                      : attentionStatus === 'ok'
+                        ? 'Caméra et onglet stables.'
+                        : attentionStatus === 'moving'
+                          ? 'Le visage bouge, mais le focus reste stable.'
+                          : attentionStatus === 'face_missing'
+                            ? 'Le visage n’est pas visible sur les dernières frames.'
+                            : attentionStatus === 'unsupported'
+                              ? 'Le navigateur ne fournit pas cette détection.'
+                              : 'En attente d’un signal d’attention.'}
+                  </p>
+                </div>
+              </div>
 
               <div className="flex items-center justify-between gap-3 flex-wrap">
                 <div className="text-xs text-white/60">
-                  {currentInterviewResponse.answer_text.trim().length > 0 && `Texte: ${currentInterviewResponse.answer_text.trim().length} chars`}
-                  {currentInterviewResponse.audio_base64 && ' · Audio capturé'}
+                  {currentInterviewTranscript.length > 0 && `Transcrit: ${currentInterviewTranscript.length} chars`}
                 </div>
                 <button
                   type="button"
                   onClick={handleNextInterviewQuestion}
-                  disabled={!interviewReady}
-                  className="inline-flex rounded-full bg-white text-midnight px-4 py-2 text-xs font-semibold hover:bg-mist transition disabled:opacity-60"
+                  disabled={!interviewReady || interviewAnalysisLoading}
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-white px-5 py-3 text-sm font-semibold text-midnight shadow-lg shadow-cyan-950/20 transition hover:bg-mist disabled:cursor-not-allowed disabled:bg-white/30 disabled:text-white/70 sm:w-auto"
                 >
+                  <Mic className="h-3.5 w-3.5" />
                   {currentInterviewIndex < interviewQuestions.length - 1 ? 'Question suivante' : "Analyser l'entretien"}
                 </button>
               </div>
 
               {!interviewReady && (
                 <p className="text-xs text-yellow-300/80">
-                  Réponds par texte (min 10 caractères) ou par oral pour passer à la question suivante.
+                  Parle à voix haute puis clique sur « Question suivante » pour enregistrer ta réponse et passer à la suite.
                 </p>
               )}
             </div>
@@ -688,6 +898,16 @@ export function KashJourneyRunner() {
         {interviewAnalysis && (
           <div className="space-y-4">
             <HabitsResultsView analysis={interviewAnalysis} />
+            {interviewAnalysis.attention_summary && (
+              <div className="rounded-2xl border border-amber-300/30 bg-amber-500/10 p-4 text-sm text-amber-50">
+                <p className="font-semibold text-amber-100">Surveillance d’attention</p>
+                <ul className="mt-2 space-y-1 text-xs text-amber-50/80">
+                  {interviewAnalysis.attention_summary.alerts?.map((alert) => (
+                    <li key={alert}>• {alert}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
             <div className="flex items-center justify-between gap-3 flex-wrap rounded-2xl border border-white/10 bg-white/5 p-4">
               <div>
                 <p className="text-sm font-medium text-white">Entretien Habits terminé</p>

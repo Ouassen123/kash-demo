@@ -334,8 +334,11 @@ class KnowledgeService:
             return assessment
             
         except Exception as e:
-            logger.error(f"CV analysis failed for user {user_id}: {e}")
-            self.db.rollback()
+            logger.exception(f"CV analysis failed for user {user_id}: {e}")
+            try:
+                self.db.rollback()
+            except Exception as rollback_err:
+                logger.warning(f"Rollback failed after CV analysis error: {rollback_err}")
             raise
     
     async def get_knowledge_assessment(self, assessment_id: str, user_id: str) -> Optional[UserAssessment]:

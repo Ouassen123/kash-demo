@@ -66,12 +66,18 @@ def _parse_csv_env(name: str) -> list[str]:
     return [item.strip() for item in raw.split(",") if item.strip()]
 
 
-cors_origins = _parse_csv_env("CORS_ALLOW_ORIGINS") or _parse_csv_env("ALLOWED_ORIGINS")
-allow_origins = cors_origins if cors_origins else ["*"]
+# Default dev origins — frontend runs on port 3002 (next dev --turbo --port 3002)
+_default_dev_origins = [
+    "http://localhost:3002",
+    "http://127.0.0.1:3002",
+    "http://localhost:3000",
+    "http://127.0.0.1:3000",
+]
 
-allow_credentials = os.getenv("CORS_ALLOW_CREDENTIALS", "false").strip().lower() == "true"
-if allow_origins == ["*"]:
-    allow_credentials = False
+cors_origins = _parse_csv_env("CORS_ALLOW_ORIGINS") or _parse_csv_env("ALLOWED_ORIGINS")
+allow_origins = cors_origins if cors_origins else _default_dev_origins
+
+allow_credentials = os.getenv("CORS_ALLOW_CREDENTIALS", "true").strip().lower() == "true"
 
 trusted_hosts = _parse_csv_env("TRUSTED_HOSTS") or _parse_csv_env("ALLOWED_HOSTS")
 allowed_hosts = trusted_hosts if trusted_hosts else ["*"]
@@ -126,6 +132,14 @@ async def add_request_id_and_timing(request: Request, call_next):
 async def global_exception_handler(request: Request, exc: Exception):
     """Global exception handler."""
     request_id = getattr(request.state, "request_id", "unknown")
+    origin = request.headers.get("origin")
+    response_headers = {}
+    if origin:
+        if "*" in allow_origins:
+            response_headers["Access-Control-Allow-Origin"] = "*"
+        elif origin in allow_origins:
+            response_headers["Access-Control-Allow-Origin"] = origin
+            response_headers["Vary"] = "Origin"
     logger.error(
         f"Unhandled exception: {exc}",
         extra={
@@ -141,7 +155,8 @@ async def global_exception_handler(request: Request, exc: Exception):
             "error": "Internal server error",
             "request_id": request_id,
             "message": "An unexpected error occurred. Please try again later."
-        }
+        },
+        headers=response_headers,
     )
 
 

@@ -46,10 +46,11 @@ async def analyze_cv(
     
     Performs NLP analysis, ESCO skill mapping, and occupation suggestions.
     """
+    user_id = str(current_user.id)
     try:
         knowledge_service = KnowledgeService(db)
         assessment = await knowledge_service.analyze_cv(
-            user_id=str(current_user.id),
+            user_id=user_id,
             cv_text=request.cv_text,
             cv_filename=request.cv_filename or "uploaded_cv"
         )
@@ -99,7 +100,7 @@ async def analyze_cv(
         )
         
     except Exception as e:
-        logger.error(f"CV analysis failed for user {current_user.id}: {e}")
+        logger.error(f"CV analysis failed for user {user_id}: {e}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="CV analysis failed"
@@ -119,6 +120,7 @@ async def upload_cv(
     
     Automatically extracts text and performs analysis.
     """
+    user_id = str(current_user.id)
     try:
         # Validate file type
         allowed_types = ['text/plain', 'application/pdf', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document']
@@ -168,7 +170,7 @@ async def upload_cv(
         # Analyze the extracted text
         knowledge_service = KnowledgeService(db)
         assessment = await knowledge_service.analyze_cv(
-            user_id=str(current_user.id),
+            user_id=user_id,
             cv_text=cv_text,
             cv_filename=file.filename
         )
@@ -217,7 +219,7 @@ async def upload_cv(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"CV upload failed for user {current_user.id}: {e}")
+        logger.error(f"CV upload failed for user {user_id}: {e}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="CV upload and analysis failed"
