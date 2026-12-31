@@ -317,10 +317,55 @@ async def get_knowledge_assessment(
         # Convert to response format (same storage shape as upload-cv)
         result_data = assessment.result_data or {}
         parsed_cv = result_data.get('cv_analysis', result_data.get('parsed_cv', {}))
+        if not isinstance(parsed_cv, dict):
+            parsed_cv = {}
         taxonomy_summary = result_data.get('taxonomy_summary', {})
+        if not isinstance(taxonomy_summary, dict):
+            taxonomy_summary = {}
         skill_matches = result_data.get('skill_matches') or taxonomy_summary.get('skills', [])
         occupation_matches = result_data.get('occupation_matches') or taxonomy_summary.get('occupations', [])
         knowledge_scores = result_data.get('knowledge_scores', {})
+        if not isinstance(knowledge_scores, dict):
+            knowledge_scores = {}
+        else:
+            knowledge_scores = dict(knowledge_scores)
+            # Schema expects confidence in [0,1] and filiere_confidence as str
+            for k in ('raw_score', 'confidence_score'):
+                try:
+                    knowledge_scores[k] = min(max(float(knowledge_scores.get(k) or 0.0), 0.0), 1.0)
+                except (TypeError, ValueError):
+                    knowledge_scores[k] = 0.0
+            try:
+                knowledge_scores['normalized_score'] = min(max(float(knowledge_scores.get('normalized_score') or 0.0), 0.0), 100.0)
+            except (TypeError, ValueError):
+                knowledge_scores['normalized_score'] = 0.0
+            if knowledge_scores.get('filiere_confidence') is not None:
+                knowledge_scores['filiere_confidence'] = str(knowledge_scores['filiere_confidence'])
+            if not isinstance(knowledge_scores.get('domain_breakdown'), dict):
+                knowledge_scores['domain_breakdown'] = {}
+            if not isinstance(knowledge_scores.get('detected_tech_domains'), dict):
+                knowledge_scores['detected_tech_domains'] = {}
+        # Keep only dict-shaped entries — malformed items must not 500 the endpoint
+        skill_matches = [m for m in skill_matches if isinstance(m, dict)]
+        occupation_matches = [m for m in occupation_matches if isinstance(m, dict)]
+
+        def _clamp01(v):
+            try:
+                return min(max(float(v or 0.0), 0.0), 1.0)
+            except (TypeError, ValueError):
+                return 0.0
+
+        def _esco(m):
+            esco = m.get('esco_skill')
+            if isinstance(esco, dict):
+                return {'label': esco.get('label', ''), 'uri': esco.get('uri', '')}
+            return {'label': m.get('esco_label', m.get('name', '')), 'uri': m.get('esco_uri', '')}
+
+        def _occupation(m):
+            occ = m.get('occupation')
+            if isinstance(occ, dict):
+                return {'title': occ.get('title', ''), 'code': occ.get('code', '')}
+            return {'title': m.get('onet_title', m.get('title', '')), 'code': m.get('onet_code', '')}
 
         return CVAnalysisResponse(
             assessment_id=str(assessment.id),
@@ -328,26 +373,26 @@ async def get_knowledge_assessment(
             created_at=assessment.created_at,
             completed_at=assessment.completed_at,
 
-            contact_info=parsed_cv.get('contact_info', {}),
-            experience=parsed_cv.get('experience', []),
-            education=parsed_cv.get('education', []),
-            skills=parsed_cv.get('skills', []),
-            projects=parsed_cv.get('projects', []),
+            contact_info=parsed_cv.get('contact_info', {}) if isinstance(parsed_cv.get('contact_info'), dict) else {},
+            experience=[e for e in parsed_cv.get('experience', []) if isinstance(e, dict)],
+            education=[e for e in parsed_cv.get('education', []) if isinstance(e, dict)],
+            skills=[e for e in parsed_cv.get('skills', []) if isinstance(e, dict)],
+            projects=[e for e in parsed_cv.get('projects', []) if isinstance(e, dict)],
             certifications=parsed_cv.get('certifications', []),
-            languages=parsed_cv.get('languages', {}),
+            languages=[e for e in parsed_cv.get('languages', []) if isinstance(e, dict)] if isinstance(parsed_cv.get('languages'), list) else [],
 
             skill_matches=[{
                 'user_skill': match.get('user_skill', match.get('name', '')),
-                'esco_skill': match.get('esco_skill', {'label': match.get('esco_label', match.get('name', '')), 'uri': match.get('esco_uri', '')}),
-                'similarity_score': min(max(float(match.get('similarity_score', match.get('esco_confidence', 0.0)) or 0.0), 0.0), 1.0),
-                'match_type': match.get('match_type', 'partial')
+                'esco_skill': _esco(match),
+                'similarity_score': _clamp01(match.get('similarity_score', match.get('esco_confidence', 0.0))),
+                'match_type': match.get('match_type') if match.get('match_type') in ('exact', 'partial', 'semantic') else 'partial'
             } for match in skill_matches],
             occupation_matches=[{
-                'occupation': match.get('occupation', {'title': match.get('onet_title', match.get('title', '')), 'code': match.get('onet_code', '')}),
-                'match_score': min(max(float(match.get('match_score', match.get('confidence', 0.0)) or 0.0), 0.0), 1.0),
-                'required_skills': match.get('required_skills', []),
-                'missing_skills': match.get('missing_skills', []),
-                'skill_coverage': match.get('skill_coverage', 0.0)
+                'occupation': _occupation(match),
+                'match_score': _clamp01(match.get('match_score', match.get('confidence', 0.0))),
+                'required_skills': match.get('required_skills') or [],
+                'missing_skills': match.get('missing_skills') or [],
+                'skill_coverage': _clamp01(match.get('skill_coverage', 0.0))
             } for match in occupation_matches],
             knowledge_scores=knowledge_scores,
 
