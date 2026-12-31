@@ -323,10 +323,13 @@ export function KashJourneyRunner() {
         };
         challengeDomain = domainMap[topDomain[0]] ?? topDomain[0];
       }
+      // No domain detected → pick a random one so the exercise still varies.
+      if (!challengeDomain) {
+        const pool = ['electrical', 'mechanical', 'quality', 'logistics', 'management'];
+        challengeDomain = pool[Math.floor(Math.random() * pool.length)];
+      }
 
-      const url = challengeDomain
-        ? `${API_BASE_URL}/skills/practical/challenges?domain=${challengeDomain}&fresh=true`
-        : `${API_BASE_URL}/skills/practical/challenges`;
+      const url = `${API_BASE_URL}/skills/practical/challenges?domain=${challengeDomain}&fresh=true`;
       const res = await fetch(url, { headers });
       if (res.ok) {
         pick(await res.json());
@@ -580,7 +583,7 @@ export function KashJourneyRunner() {
       });
       const data = await res.json();
       setPracticalResult(data);
-      if (data.passed === data.total) {
+      if (res.ok) {
         setSkillsDone(true);
       }
     } catch (err) {
