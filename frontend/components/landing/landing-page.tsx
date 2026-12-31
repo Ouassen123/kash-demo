@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { Brain, FileText, Video, Code, GraduationCap, TrendingUp, Building2, Camera } from 'lucide-react';
+import { journeyScreenshot, exerciseScreenshot, cameraScreenshot } from '@/lib/screenshot-images';
 
 const DOMAINS = [
   'Génie Électrique', 'Génie Mécanique', 'Qualité & Maintenance',
@@ -28,9 +29,9 @@ const STEPS = [
 ];
 
 const SCREENSHOTS = [
-  { src: '/screenshots/journey.png', title: 'Le parcours KASH guidé', desc: 'Quatre tests enchaînés : CV, psychométrie, exercice, entretien.' },
-  { src: '/screenshots/exercise.png', title: 'Exercice de ton domaine', desc: '5 questions techniques générées dans ta filière.' },
-  { src: '/screenshots/camera.png', title: 'Tests sous caméra', desc: 'Attitude et Skills passés caméra ouverte, visage détecté.' },
+  { src: journeyScreenshot, title: 'Le parcours KASH guidé', desc: 'Quatre tests enchaînés : CV, psychométrie, exercice, entretien.' },
+  { src: exerciseScreenshot, title: 'Exercice de ton domaine', desc: '5 questions techniques générées dans ta filière.' },
+  { src: cameraScreenshot, title: 'Tests sous caméra', desc: 'Attitude et Skills passés caméra ouverte, visage détecté.' },
 ];
 
 export function LandingPage() {
