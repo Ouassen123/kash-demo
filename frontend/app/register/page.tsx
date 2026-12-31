@@ -1,7 +1,10 @@
 'use client';
 
 import { useState, FormEvent } from 'react';
+import Link from 'next/link';
 import { setAuthUser } from '@/lib/auth-context';
+import { CloudSky } from '@/components/landing/clouds';
+import { GraduationCap, Mail, User, ArrowLeft } from 'lucide-react';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://localhost:8000/api/v1';
 
@@ -65,65 +68,94 @@ export default function RegisterPage() {
   }
 
   const inputCls =
-    'w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100';
+    'w-full rounded-xl border border-slate-300 bg-white py-3 pl-10 pr-4 text-sm text-slate-900 placeholder:text-slate-400 transition focus:border-[#4F9CF9] focus:outline-none focus:ring-2 focus:ring-[#4F9CF9]/25';
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-[#f4f6fa] px-4">
-      <div className="w-full max-w-md">
-        <div className="rounded-t-2xl bg-[#16324f] px-8 py-6 text-white">
-          <p className="text-[11px] uppercase tracking-[0.35em] text-blue-200">Plateforme d'évaluation</p>
-          <h1 className="mt-1 text-2xl font-bold">Inscription — KASH</h1>
-          <p className="mt-1 text-sm text-blue-100">Knowledge · Attitude · Skills · Habits</p>
+    <div
+      className="relative flex min-h-screen items-center justify-center overflow-hidden px-4"
+      style={{ background: 'linear-gradient(180deg, #0d2440 0%, #1c4979 45%, #5e93c4 80%, #8fb7dd 100%)' }}
+    >
+      <CloudSky />
+      <div className="pointer-events-none absolute left-1/2 top-1/2 h-[560px] w-[560px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-white/10 blur-3xl" />
+
+      <div className="relative w-full max-w-md animate-fade-up">
+        <div className="overflow-hidden rounded-3xl border border-white/40 bg-white/85 shadow-2xl backdrop-blur-xl">
+          <div className="px-8 pt-8 pb-6 text-center" style={{ background: 'linear-gradient(180deg, #043873 0%, #0d4e9b 100%)' }}>
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-white/15">
+              <GraduationCap className="h-6 w-6 text-white" />
+            </div>
+            <p className="mt-3 text-[11px] font-semibold uppercase tracking-[0.35em] text-[#9cc3ee]">Plateforme d'évaluation</p>
+            <h1 className="mt-1 text-2xl font-extrabold text-white">Inscription — KASH</h1>
+            <p className="mt-1 text-sm text-blue-100">Knowledge · Attitude · Skills · Habits</p>
+          </div>
+
+          <div className="space-y-6 p-8">
+            <p className="text-sm text-slate-600">
+              Créez votre compte étudiant ingénieur. Vous déposerez ensuite votre CV pour lancer
+              l'analyse automatique et commencer les 4 tests KASH.
+            </p>
+
+            <form onSubmit={handleRegister} className="space-y-4">
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-2">
+                  <label className="text-xs font-semibold uppercase tracking-wider text-slate-500">Prénom</label>
+                  <div className="relative">
+                    <User className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                    <input value={firstName} onChange={(e) => setFirstName(e.target.value)} placeholder="Yassine" className={inputCls} required />
+                  </div>
+                </div>
+                <div className="space-y-2">
+                  <label className="text-xs font-semibold uppercase tracking-wider text-slate-500">Nom</label>
+                  <div className="relative">
+                    <User className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                    <input value={lastName} onChange={(e) => setLastName(e.target.value)} placeholder="Alaoui" className={inputCls} required />
+                  </div>
+                </div>
+              </div>
+              <div className="space-y-2">
+                <label className="text-xs font-semibold uppercase tracking-wider text-slate-500">Email institutionnel</label>
+                <div className="relative">
+                  <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                  <input
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="prenom.nom@ecole.ma"
+                    className={inputCls}
+                    required
+                  />
+                </div>
+              </div>
+
+              {error && (
+                <p className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>
+              )}
+
+              <button
+                type="submit"
+                disabled={loading}
+                className="w-full rounded-xl py-3 text-sm font-semibold text-white transition hover:opacity-90 disabled:opacity-60"
+                style={{ backgroundColor: '#4F9CF9' }}
+              >
+                {loading ? 'Création du compte…' : 'Créer mon compte'}
+              </button>
+            </form>
+
+            <div className="border-t border-slate-200 pt-4 text-center">
+              <p className="text-sm text-slate-500">
+                Déjà inscrit ?{' '}
+                <Link href="/login" className="font-semibold text-[#043873] hover:underline">
+                  Se connecter
+                </Link>
+              </p>
+            </div>
+          </div>
         </div>
 
-        <div className="rounded-b-2xl border border-slate-200 border-t-0 bg-white p-8 space-y-6 shadow-panel">
-          <p className="text-sm text-slate-600">
-            Créez votre compte étudiant ingénieur. Vous déposerez ensuite votre CV pour lancer
-            l'analyse automatique et commencer les 4 tests KASH.
-          </p>
-
-          <form onSubmit={handleRegister} className="space-y-4">
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-2">
-                <label className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Prénom</label>
-                <input value={firstName} onChange={(e) => setFirstName(e.target.value)} placeholder="Yassine" className={inputCls} required />
-              </div>
-              <div className="space-y-2">
-                <label className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Nom</label>
-                <input value={lastName} onChange={(e) => setLastName(e.target.value)} placeholder="Alaoui" className={inputCls} required />
-              </div>
-            </div>
-            <div className="space-y-2">
-              <label className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Email institutionnel</label>
-              <input
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="prenom.nom@ecole.ma"
-                className={inputCls}
-                required
-              />
-            </div>
-
-            {error && <p className="text-sm text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2">{error}</p>}
-
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full rounded-xl bg-indigo-700 py-3 text-sm font-semibold text-white hover:bg-indigo-600 transition disabled:opacity-60"
-            >
-              {loading ? 'Création du compte...' : "Créer mon compte"}
-            </button>
-          </form>
-
-          <div className="border-t border-slate-200 pt-4 text-center">
-            <p className="text-sm text-slate-500">
-              Déjà inscrit ?{' '}
-              <a href="/login" className="font-semibold text-indigo-700 hover:underline">
-                Se connecter
-              </a>
-            </p>
-          </div>
+        <div className="mt-5 text-center">
+          <Link href="/" className="inline-flex items-center gap-1.5 text-sm font-medium text-white/90 transition hover:text-white">
+            <ArrowLeft className="h-4 w-4" /> Retour à l'accueil
+          </Link>
         </div>
       </div>
     </div>

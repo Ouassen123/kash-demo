@@ -5,10 +5,12 @@ import { useEffect } from 'react';
 import { Brain, FileText, Video, Code, GraduationCap, TrendingUp, Camera, ArrowRight, CheckCircle2 } from 'lucide-react';
 
 // Photos d'étudiants en ingénierie — Wikimedia Commons (licences CC)
-const PHOTO_HERO = 'https://upload.wikimedia.org/wikipedia/commons/d/df/A_group_of_African_students_working_in_the_lab.jpg';
-const PHOTO_TEAM = 'https://upload.wikimedia.org/wikipedia/commons/4/44/A_team_of_young_African_students_working_in_the_laboratory.jpg';
+const PHOTO_HERO = 'https://upload.wikimedia.org/wikipedia/commons/b/b4/Estia_students.jpg';
+const PHOTO_TEAM = 'https://upload.wikimedia.org/wikipedia/commons/b/b9/Engineering_Fabrication_Laboratory_%28Student_Shop%29_%2811422903023%29.jpg';
 const PHOTO_BENCH = 'https://upload.wikimedia.org/wikipedia/commons/2/25/Student_Laboratory_Microprocessor_FME_CTU.jpg';
-const PHOTO_DISCUSSION = 'https://upload.wikimedia.org/wikipedia/commons/8/8b/African_student_scientists_having_a_discussion.jpg';
+const PHOTO_LAB = 'https://upload.wikimedia.org/wikipedia/commons/0/06/Engineering_Fabrication_Laboratory_%28Student_Shop%29_%2811422728555%29.jpg';
+const PHOTO_CODING = 'https://upload.wikimedia.org/wikipedia/commons/e/e0/Hackathon_Participant_from_ETH_Z%C3%BCrich_picture_number_2.jpg';
+const PHOTO_DESIGN = 'https://upload.wikimedia.org/wikipedia/commons/e/e6/FMF_Studentai.jpg';
 
 // Palette inspirée du template Whitepace : navy profond + accent jaune + bleu clair
 const NAVY = '#043873';
@@ -33,9 +35,9 @@ const STEPS = [
 ];
 
 const PHOTO_CARDS = [
-  { src: PHOTO_TEAM, title: 'Une équipe projet réelle', desc: 'Le KASH évalue ce que les recruteurs regardent vraiment.' },
+  { src: PHOTO_LAB, title: 'Une équipe projet réelle', desc: 'Le KASH évalue ce que les recruteurs regardent vraiment.' },
   { src: PHOTO_BENCH, title: 'Du concret, pas des QCM', desc: 'Exercices techniques générés dans ta filière.' },
-  { src: PHOTO_DISCUSSION, title: 'Prêt pour l’entretien', desc: 'Expression, réaction et attention analysées.' },
+  { src: PHOTO_CODING, title: 'Prêt pour l’entretien', desc: 'Expression, réaction et attention analysées.' },
 ];
 
 function Btn({ href, children, light }: { href: string; children: React.ReactNode; light?: boolean }) {
@@ -258,7 +260,7 @@ export function LandingPage() {
           <div className="reveal">
             <div className="relative">
               <div className="absolute -inset-2 rotate-1 rounded-3xl" style={{ backgroundColor: BLUE, opacity: 0.5 }} />
-              <img src={PHOTO_DISCUSSION} alt="Étudiantes en discussion" className="relative w-full rounded-2xl object-cover shadow-2xl" />
+              <img src={PHOTO_DESIGN} alt="Étudiante en bureau d'études" className="relative w-full rounded-2xl object-cover shadow-2xl" />
             </div>
           </div>
         </div>
