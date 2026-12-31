@@ -72,10 +72,10 @@ export default function LoginPage() {
         <div className="overflow-hidden rounded-3xl border border-white/40 bg-white/85 shadow-2xl backdrop-blur-xl">
           <div className="px-8 pt-8 pb-6 text-center" style={{ background: 'linear-gradient(180deg, #043873 0%, #0d4e9b 100%)' }}>
             <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-white/15">
-              <GraduationCap className="h-6 w-6 text-white" />
+              <GraduationCap className="h-6 w-6" style={{ color: '#ffffff' }} />
             </div>
             <p className="mt-3 text-[11px] font-semibold uppercase tracking-[0.35em] text-[#9cc3ee]">Plateforme d'évaluation</p>
-            <h1 className="mt-1 text-2xl font-extrabold text-white">KASH Platform</h1>
+            <h1 className="mt-1 text-2xl font-extrabold" style={{ color: '#ffffff' }}>KASH Platform</h1>
             <p className="mt-1 text-sm text-blue-100">Knowledge · Attitude · Skills · Habits</p>
           </div>
 
@@ -120,8 +120,8 @@ export default function LoginPage() {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full rounded-xl py-3 text-sm font-semibold text-white transition hover:opacity-90 disabled:opacity-60"
-                style={{ backgroundColor: '#4F9CF9' }}
+                className="w-full rounded-xl py-3 text-sm font-semibold transition hover:opacity-90 disabled:opacity-60"
+                style={{ backgroundColor: '#4F9CF9', color: '#ffffff' }}
               >
                 {loading ? 'Connexion…' : 'Se connecter'}
               </button>
@@ -139,7 +139,7 @@ export default function LoginPage() {
         </div>
 
         <div className="mt-5 text-center">
-          <Link href="/" className="inline-flex items-center gap-1.5 text-sm font-medium text-white/90 transition hover:text-white">
+          <Link href="/" className="inline-flex items-center gap-1.5 text-sm font-medium transition hover:opacity-80" style={{ color: '#ffffff' }}>
             <ArrowLeft className="h-4 w-4" /> Retour à l'accueil
           </Link>
         </div>
