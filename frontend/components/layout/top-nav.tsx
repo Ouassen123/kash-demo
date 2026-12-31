@@ -11,7 +11,7 @@ export function TopNav() {
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
 
-  if (pathname === '/login') return null;
+  if (pathname === '/login' || pathname === '/register' || pathname === '/onboarding') return null;
 
   const initials = user
     ? (user.display_name ?? user.email).slice(0, 2).toUpperCase()
@@ -38,7 +38,7 @@ export function TopNav() {
 
           {!loading && !user?.is_admin && (
             <Link
-              href="/kash/start"
+              href={user ? '/kash/start' : '/register'}
               className="rounded-lg bg-blue-700 px-4 py-1.5 text-xs font-semibold text-white hover:bg-blue-600 transition shadow-sm"
             >
               Démarrer KASH
