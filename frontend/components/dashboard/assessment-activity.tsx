@@ -1,61 +1,34 @@
-import { AssessmentActivity } from '@/lib/types';
-import { Clock3, Activity } from 'lucide-react';
+import Link from 'next/link';
 
-const statusTokens: Record<AssessmentActivity['status'], { label: string; color: string }> = {
-  completed: { label: 'Completed', color: 'text-emerald-300 bg-emerald-500/10' },
-  in_progress: { label: 'Running', color: 'text-amber-300 bg-amber-500/10' },
-  queued: { label: 'Queued', color: 'text-mist/60 bg-white/5' },
-};
-
-function formatDate(date: string) {
-  try {
-    return new Date(date).toLocaleString(undefined, {
-      month: 'short',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    });
-  } catch (error) {
-    return date;
-  }
-}
+import { formatDate, label } from '@/lib/labels';
+import type { AssessmentActivity } from '@/lib/types';
 
 export function AssessmentActivityTimeline({ items }: { items: AssessmentActivity[] }) {
+  if (!items.length) return null;
+
   return (
-    <section className="glass-panel p-6 flex flex-col gap-4">
-      <div className="flex items-center gap-3">
-        <Activity size={18} className="text-aurora" />
-        <div>
-          <p className="text-sm uppercase tracking-[0.3em] text-mist/70">Assessments</p>
-          <p className="text-2xl font-semibold mt-1">Recent activity</p>
-        </div>
-      </div>
-      <div className="flex flex-col gap-4">
-        {items.map((item) => {
-          const token = statusTokens[item.status];
-          return (
-            <article key={item.id} className="flex items-start gap-4">
-              <div className="h-full w-px bg-gradient-to-b from-white/40 via-white/10 to-transparent" />
-              <div className="flex-1 border border-white/10 rounded-3xl p-4 bg-white/3">
-                <div className="flex items-center justify-between gap-3">
-                  <div>
-                    <p className="text-sm text-white/60">{formatDate(item.date)}</p>
-                    <h4 className="text-lg font-semibold text-white/90 mt-1">{item.title}</h4>
-                  </div>
-                  <span className={`px-3 py-1 text-xs rounded-full ${token.color}`}>{token.label}</span>
-                </div>
-                <div className="mt-3 flex items-center justify-between text-sm text-white/70">
-                  <div className="flex items-center gap-2">
-                    <Clock3 size={14} />
-                    <span>{item.module.toUpperCase()}</span>
-                  </div>
-                  <span className="text-white font-semibold">{Math.round(item.score)} pts</span>
-                </div>
-              </div>
-            </article>
-          );
-        })}
-      </div>
+    <section className="panel p-5 sm:p-6">
+      <h2 className="section-title">Tes derniers bilans</h2>
+      <ul className="mt-2">
+        {items.map((item) => (
+          <li key={item.id} className="row flex flex-wrap items-center gap-x-6 gap-y-1 first:border-t-0 last:pb-0">
+            <div className="min-w-0 flex-1 basis-48">
+              <Link href={`/intelligence/${item.id}`} className="link inline-flex min-h-[44px] items-center">
+                {item.title}
+              </Link>
+              <p className="text-sm text-ink-faint">{formatDate(item.date)}</p>
+            </div>
+            {item.status === 'completed' ? (
+              <p className="figure text-2xl">
+                {Math.round(item.score)}
+                <span className="ml-1 font-sans text-sm font-normal text-ink-faint">/ 100</span>
+              </p>
+            ) : (
+              <span className="tag">{label(item.status)}</span>
+            )}
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }

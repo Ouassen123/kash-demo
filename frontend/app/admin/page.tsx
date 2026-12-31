@@ -62,7 +62,7 @@ interface KnowledgeStatus {
 }
 
 function ScoreBadge({ value }: { value: number }) {
-  const color = value >= 70 ? 'text-emerald-300' : value >= 40 ? 'text-amber-300' : 'text-rose-300';
+  const color = value >= 70 ? 'text-positive' : value >= 40 ? 'text-warning' : 'text-danger';
   return <span className={`font-semibold ${color}`}>{Math.round(value)}</span>;
 }
 
@@ -216,118 +216,114 @@ export default function AdminPage() {
   if (loading || !user) return null;
 
   return (
-    <div className="min-h-screen bg-[radial-gradient(circle_at_top,_rgba(91,129,255,0.15),_rgba(4,8,20,0.95))] flex">
+    <div className="mx-auto flex max-w-screen-2xl flex-col lg:flex-row">
       {/* Sidebar */}
-      <aside className="w-56 shrink-0 border-r border-white/10 bg-white/2 p-5 flex flex-col gap-6">
+      <aside className="shrink-0 border-b border-line bg-surface px-4 py-4 sm:px-6 lg:sticky lg:top-16 lg:h-[calc(100vh-4rem)] lg:w-60 lg:border-b-0 lg:border-r lg:py-6">
         <div>
-          <p className="text-xs uppercase tracking-widest text-white/40">KASH Admin</p>
-          <p className="text-lg font-bold text-white mt-1">Tableau de bord</p>
+          <h1 className="font-display text-lg font-semibold">Administration</h1>
         </div>
-        <nav className="flex flex-col gap-1">
-          <Link href="/admin" className="flex items-center gap-2 rounded-xl bg-white/10 px-3 py-2 text-sm text-white">
+        <nav aria-label="Administration" className="mt-3 flex gap-1 overflow-x-auto lg:mt-6 lg:flex-col">
+          <Link href="/admin" className="flex min-h-[44px] shrink-0 items-center gap-2 rounded-lg bg-brand-tint px-3 text-sm font-medium text-brand">
             <Users size={15} /> Candidats
           </Link>
-          <Link href="/admin/model-test" className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm text-white/60 hover:bg-white/5 transition">
-            <FlaskConical size={15} /> Model Test Lab
+          <Link href="/admin/model-test" className="flex min-h-[44px] shrink-0 items-center gap-2 rounded-lg px-3 text-sm text-ink-soft hover:bg-sunken">
+            <FlaskConical size={15} /> Tester les modèles
           </Link>
-          <Link href="/knowledge/train-model" className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm text-white/60 hover:bg-white/5 transition">
-            <Brain size={15} /> ML Model Training
+          <Link href="/knowledge/train-model" className="flex min-h-[44px] shrink-0 items-center gap-2 rounded-lg px-3 text-sm text-ink-soft hover:bg-sunken">
+            <Brain size={15} /> Entraîner le modèle
           </Link>
-          <Link href="/" className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm text-white/60 hover:bg-white/5">
-            <BarChart3 size={15} /> Dashboard candidat
+          <Link href="/" className="flex min-h-[44px] shrink-0 items-center gap-2 rounded-lg px-3 text-sm text-ink-soft hover:bg-sunken">
+            <BarChart3 size={15} /> Vue candidat
           </Link>
         </nav>
-        <div className="mt-auto border-t border-white/10 pt-4">
-          <p className="text-xs text-white/40">{user.email}</p>
-          <p className="text-xs text-amber-300 mt-0.5">🛡 Admin</p>
+        <div className="mt-6 hidden border-t border-line pt-4 lg:block">
+          <p className="text-xs text-ink-faint">{user.email}</p>
+          <p className="text-xs text-warning mt-0.5">Administrateur</p>
         </div>
       </aside>
 
       {/* Main */}
-      <main className="flex-1 overflow-auto p-6 space-y-6">
+      <main className="min-w-0 flex-1 p-4 sm:p-6 space-y-6">
 
         {/* Stats cards */}
         {stats && (
           <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
             {[
-              { label: 'Candidats total', value: stats.total_candidates, icon: <Users size={16} />, color: 'text-indigo-300' },
-              { label: 'Actifs', value: stats.active_candidates, icon: <Users size={16} />, color: 'text-emerald-300' },
-              { label: 'Tests aujourd\'hui', value: stats.assessments_today, icon: <Activity size={16} />, color: 'text-violet-300' },
-              { label: 'Tests cette semaine', value: stats.assessments_this_week, icon: <TrendingUp size={16} />, color: 'text-amber-300' },
-              { label: 'Score KASH moyen', value: `${stats.avg_kash_score}/100`, icon: <BarChart3 size={16} />, color: 'text-rose-300' },
+              { label: 'Candidats total', value: stats.total_candidates, icon: <Users size={16} />, color: 'text-ink-faint' },
+              { label: 'Actifs', value: stats.active_candidates, icon: <Users size={16} />, color: 'text-ink-faint' },
+              { label: 'Tests aujourd\'hui', value: stats.assessments_today, icon: <Activity size={16} />, color: 'text-ink-faint' },
+              { label: 'Tests cette semaine', value: stats.assessments_this_week, icon: <TrendingUp size={16} />, color: 'text-ink-faint' },
+              { label: 'Score KASH moyen', value: `${stats.avg_kash_score}/100`, icon: <BarChart3 size={16} />, color: 'text-ink-faint' },
             ].map(({ label, value, icon, color }) => (
-              <div key={label} className="rounded-2xl border border-white/10 bg-white/5 p-4">
+              <div key={label} className="panel p-4">
                 <div className={`flex items-center gap-1.5 ${color} mb-2`}>{icon}<span className="text-xs">{label}</span></div>
-                <p className="text-2xl font-bold text-white">{value}</p>
+                <p className="text-2xl font-bold text-ink">{value}</p>
               </div>
             ))}
           </div>
         )}
 
         {/* Knowledge model summary */}
-        <section className="rounded-2xl border border-white/10 bg-gradient-to-br from-indigo-500/15 via-white/5 to-emerald-500/10 p-5 shadow-lg shadow-indigo-950/20">
+        <section className="panel p-5">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
             <div>
-              <div className="flex items-center gap-2 text-indigo-200">
+              <div className="flex items-center gap-2 text-brand">
                 <Brain size={18} />
-                <p className="text-xs uppercase tracking-widest">Knowledge ML</p>
+                <p className="text-xs">Knowledge ML</p>
               </div>
-              <h2 className="mt-2 text-2xl font-bold text-white">Model health at a glance</h2>
-              <p className="mt-1 max-w-2xl text-sm text-white/60">
-                Monitor the filiere prediction model, inspect recent training quality, and jump directly to the training console.
+              <h2 className="section-title mt-2">Modèle de prédiction des filières</h2>
+              <p className="mt-1 max-w-2xl text-sm text-ink-faint">
+                Qualité du dernier entraînement et accès à la console.
               </p>
             </div>
 
             <div className="flex flex-wrap gap-3">
-              <Link href="/knowledge/train-model" className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2 text-sm font-semibold text-slate-900 transition hover:bg-indigo-100">
-                <Brain size={15} /> Open training console
-              </Link>
-              <Link href="/knowledge/train-model" className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/5 px-4 py-2 text-sm text-white transition hover:bg-white/10">
-                <TrendingUp size={15} /> View metrics
+              <Link href="/knowledge/train-model" className="btn-primary">
+                <Brain size={15} /> Ouvrir la console
               </Link>
             </div>
           </div>
 
           <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="rounded-2xl border border-white/10 bg-black/10 p-4">
-              <p className="text-xs text-white/40">Status</p>
-              <p className="mt-1 text-lg font-semibold text-white">
-                {knowledgeStatus?.is_trained ? 'Trained & ready' : 'Training needed'}
+            <div className="panel p-4">
+              <p className="text-xs text-ink-faint">Statut</p>
+              <p className="mt-1 text-lg font-semibold text-ink">
+                {knowledgeStatus?.is_trained ? 'Entraîné' : 'À entraîner'}
               </p>
             </div>
-            <div className="rounded-2xl border border-white/10 bg-black/10 p-4">
-              <p className="text-xs text-white/40">CV Accuracy</p>
-              <p className="mt-1 text-lg font-semibold text-emerald-300">
+            <div className="panel p-4">
+              <p className="text-xs text-ink-faint">Précision (validation croisée)</p>
+              <p className="mt-1 text-lg font-semibold text-positive">
                 {knowledgeStatus?.training_report?.cv_accuracy != null
                   ? `${(knowledgeStatus.training_report.cv_accuracy * 100).toFixed(1)}%`
                   : '—'}
               </p>
             </div>
-            <div className="rounded-2xl border border-white/10 bg-black/10 p-4">
-              <p className="text-xs text-white/40">Best algorithm</p>
-              <p className="mt-1 text-sm font-semibold text-white/90">
+            <div className="panel p-4">
+              <p className="text-xs text-ink-faint">Meilleur algorithme</p>
+              <p className="mt-1 text-sm font-semibold text-ink">
                 {knowledgeStatus?.training_report?.best_algorithm ?? '—'}
               </p>
             </div>
-            <div className="rounded-2xl border border-white/10 bg-black/10 p-4">
-              <p className="text-xs text-white/40">Recent runs</p>
-              <p className="mt-1 text-lg font-semibold text-white">{knowledgeHistory.length}</p>
+            <div className="panel p-4">
+              <p className="text-xs text-ink-faint">Entraînements</p>
+              <p className="mt-1 text-lg font-semibold text-ink">{knowledgeHistory.length}</p>
             </div>
           </div>
 
           {latestKnowledgeRun && (
-            <div className="mt-4 rounded-2xl border border-white/10 bg-white/5 p-4">
+            <div className="mt-4 panel p-4">
               <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                 <div>
-                  <p className="text-xs text-white/40">Latest training run</p>
-                  <p className="text-sm text-white/80">
+                  <p className="text-xs text-ink-faint">Dernier entraînement</p>
+                  <p className="text-sm text-ink-soft">
                     {new Date(latestKnowledgeRun.trained_at).toLocaleString('fr-FR')} · {latestKnowledgeRun.best_algorithm}
                   </p>
                 </div>
-                <div className="flex flex-wrap gap-2 text-xs text-white/60">
-                  <span className="rounded-full bg-white/5 px-3 py-1">Train {(latestKnowledgeRun.train_accuracy * 100).toFixed(1)}%</span>
-                  <span className="rounded-full bg-white/5 px-3 py-1">CV {(latestKnowledgeRun.cv_accuracy * 100).toFixed(1)}%</span>
-                  <span className="rounded-full bg-white/5 px-3 py-1">SMOTE {latestKnowledgeRun.smote_applied ? 'On' : 'Off'}</span>
+                <div className="flex flex-wrap gap-2 text-xs text-ink-faint">
+                  <span className="rounded-full bg-sunken px-3 py-1">Train {(latestKnowledgeRun.train_accuracy * 100).toFixed(1)}%</span>
+                  <span className="rounded-full bg-sunken px-3 py-1">CV {(latestKnowledgeRun.cv_accuracy * 100).toFixed(1)}%</span>
+                  <span className="rounded-full bg-sunken px-3 py-1">SMOTE {latestKnowledgeRun.smote_applied ? 'On' : 'Off'}</span>
                 </div>
               </div>
             </div>
@@ -336,17 +332,16 @@ export default function AdminPage() {
 
         {/* Activity chart */}
         {activity.length > 0 && (
-          <div className="rounded-2xl border border-white/10 bg-white/5 p-5">
-            <p className="text-xs uppercase tracking-widest text-white/40 mb-4">Activité — 14 derniers jours</p>
+          <div className="panel p-5">
+            <p className="label mb-4">Activité — 14 derniers jours</p>
             <div className="flex items-end gap-1 h-20">
               {activity.map((a) => (
-                <div key={a.date} className="flex-1 flex flex-col items-center gap-1 group">
+                <div key={a.date} className="flex h-full flex-1 flex-col items-center justify-end gap-1">
                   <div
-                    className="w-full rounded-t bg-indigo-500/60 hover:bg-indigo-400 transition"
+                    className="w-full rounded-t bg-brand hover:bg-brand transition"
                     style={{ height: `${(a.count / maxActivity) * 100}%`, minHeight: '4px' }}
                     title={`${a.date}: ${a.count} tests`}
                   />
-                  <p className="text-[9px] text-white/30 hidden group-hover:block">{a.date.slice(5)}</p>
                 </div>
               ))}
             </div>
@@ -355,26 +350,27 @@ export default function AdminPage() {
 
         <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
           {/* Candidates table */}
-          <div className="rounded-2xl border border-white/10 bg-white/5 overflow-hidden">
-            <div className="p-4 border-b border-white/10 flex items-center gap-3">
-              <p className="text-sm font-semibold text-white flex-1">Candidats ({filtered.length})</p>
-              <button onClick={() => setShowCreate(true)} className="flex items-center gap-1 rounded-xl bg-indigo-500 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-400 transition">
+          <div className="panel overflow-hidden">
+            <div className="p-4 border-b border-line flex items-center gap-3">
+              <p className="text-sm font-semibold text-ink flex-1">Candidats ({filtered.length})</p>
+              <button onClick={() => setShowCreate(true)} className="btn-primary">
                 <Plus size={12} /> Nouveau
               </button>
               <div className="relative">
-                <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-white/40" />
+                <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-faint" />
                 <input
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Rechercher..."
-                  className="rounded-xl border border-white/15 bg-white/5 pl-8 pr-3 py-1.5 text-xs text-white focus:outline-none focus:border-indigo-400/60"
+                  placeholder="Rechercher"
+                  aria-label="Rechercher un candidat"
+                  className="field pl-8"
                 />
               </div>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-xs">
                 <thead>
-                  <tr className="border-b border-white/10 text-white/40">
+                  <tr className="border-b border-line text-ink-faint">
                     <th className="text-left px-4 py-2">Candidat</th>
                     <th className="text-center px-3 py-2">KASH</th>
                     <th className="text-center px-3 py-2">K</th>
@@ -387,34 +383,35 @@ export default function AdminPage() {
                 </thead>
                 <tbody>
                   {fetching ? (
-                    <tr><td colSpan={8} className="text-center py-8 text-white/30">Chargement...</td></tr>
+                    <tr><td colSpan={8} className="text-center py-8 text-ink-faint">Chargement...</td></tr>
                   ) : filtered.length === 0 ? (
-                    <tr><td colSpan={8} className="text-center py-8 text-white/30">Aucun candidat trouvé</td></tr>
+                    <tr><td colSpan={8} className="text-center py-8 text-ink-faint">Aucun candidat trouvé</td></tr>
                   ) : filtered.map((c) => (
                     <tr
                       key={c.id}
                       onClick={() => loadCandidateDetail(c)}
-                      className={`border-b border-white/5 cursor-pointer hover:bg-white/5 transition ${selected?.id === c.id ? 'bg-indigo-500/10' : ''}`}
+                      className={`border-b border-line cursor-pointer hover:bg-line/60 transition ${selected?.id === c.id ? 'bg-brand-tint' : ''}`}
                     >
                       <td className="px-4 py-3">
-                        <p className="text-white font-medium">{c.display_name}</p>
-                        <p className="text-white/40">{c.email}</p>
+                        <p className="text-ink font-medium">{c.display_name}</p>
+                        <p className="text-ink-faint">{c.email}</p>
                       </td>
                       <td className="text-center px-3"><ScoreBadge value={c.kash_score} /></td>
-                      <td className="text-center px-3 text-white/60">{Math.round(c.knowledge_score)}</td>
-                      <td className="text-center px-3 text-white/60">{Math.round(c.abilities_score)}</td>
-                      <td className="text-center px-3 text-white/60">{Math.round(c.skills_score)}</td>
-                      <td className="text-center px-3 text-white/60">{c.total_assessments}</td>
+                      <td className="text-center px-3 text-ink-faint">{Math.round(c.knowledge_score)}</td>
+                      <td className="text-center px-3 text-ink-faint">{Math.round(c.abilities_score)}</td>
+                      <td className="text-center px-3 text-ink-faint">{Math.round(c.skills_score)}</td>
+                      <td className="text-center px-3 text-ink-faint">{c.total_assessments}</td>
                       <td className="text-center px-3">
-                        <span className={`rounded-full px-2 py-0.5 text-[10px] ${c.is_active ? 'bg-emerald-500/20 text-emerald-300' : 'bg-red-500/20 text-red-300'}`}>
+                        <span className={`rounded-full px-2 py-0.5 text-xs ${c.is_active ? 'bg-positive-tint text-positive' : 'bg-danger-tint text-danger'}`}>
                           {c.is_active ? 'Actif' : 'Inactif'}
                         </span>
                       </td>
                       <td className="text-center px-3" onClick={(e) => e.stopPropagation()}>
                         <button
                           onClick={() => toggleActive(c)}
-                          className={`rounded-full p-1 hover:opacity-80 transition ${c.is_active ? 'text-rose-300' : 'text-emerald-300'}`}
+                          className={`inline-flex h-11 w-11 items-center justify-center rounded-lg transition hover:bg-sunken ${c.is_active ? 'text-danger' : 'text-positive'}`}
                           title={c.is_active ? 'Désactiver' : 'Activer'}
+                          aria-label={`${c.is_active ? 'Désactiver' : 'Activer'} ${c.display_name}`}
                         >
                           {c.is_active ? <XCircle size={14} /> : <CheckCircle size={14} />}
                         </button>
@@ -427,38 +424,38 @@ export default function AdminPage() {
           </div>
 
           {/* Candidate detail panel */}
-          <div className="rounded-2xl border border-white/10 bg-white/5 p-5 space-y-4">
+          <div className="panel p-5 space-y-4">
             {!selected ? (
               <div className="text-center py-8">
-                <Users size={32} className="mx-auto text-white/20 mb-2" />
-                <p className="text-sm text-white/40">Cliquez sur un candidat pour voir le détail</p>
+                <Users size={32} className="mx-auto text-ink-faint mb-2" />
+                <p className="text-sm text-ink-faint">Cliquez sur un candidat pour voir le détail</p>
               </div>
             ) : (
               <>
                 <div className="flex items-center gap-3">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-full bg-indigo-500 text-sm font-bold text-white">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-full bg-brand text-sm font-bold text-white">
                     {selected.display_name.slice(0, 2).toUpperCase()}
                   </div>
                   <div className="flex-1">
                     {editMode ? (
                       <div className="flex items-center gap-1">
-                        <input value={editName} onChange={e => setEditName(e.target.value)}
-                          className="flex-1 rounded-lg border border-white/20 bg-white/5 px-2 py-1 text-xs text-white focus:outline-none"
+                        <input aria-label="Nom affiché" value={editName} onChange={e => setEditName(e.target.value)}
+                          className="field flex-1"
                         />
-                        <button onClick={saveName} className="text-emerald-300 hover:opacity-80"><Save size={13} /></button>
-                        <button onClick={() => setEditMode(false)} className="text-white/40 hover:opacity-80"><X size={13} /></button>
+                        <button onClick={saveName} aria-label="Enregistrer le nom" className="flex h-11 w-11 items-center justify-center rounded-lg text-positive hover:bg-sunken"><Save size={13} /></button>
+                        <button onClick={() => setEditMode(false)} aria-label="Annuler" className="flex h-11 w-11 items-center justify-center rounded-lg text-ink-faint hover:bg-sunken"><X size={13} /></button>
                       </div>
                     ) : (
                       <div className="flex items-center gap-1">
-                        <p className="text-sm font-semibold text-white">{selected.display_name}</p>
-                        <button onClick={() => setEditMode(true)} className="text-white/30 hover:text-white transition"><Edit2 size={11} /></button>
+                        <p className="text-sm font-semibold text-ink">{selected.display_name}</p>
+                        <button onClick={() => setEditMode(true)} aria-label="Modifier le nom" className="flex h-11 w-11 items-center justify-center rounded-lg text-ink-faint hover:bg-sunken"><Edit2 size={11} /></button>
                       </div>
                     )}
-                    <p className="text-xs text-white/40">{selected.email}</p>
+                    <p className="text-xs text-ink-faint">{selected.email}</p>
                   </div>
                   <button onClick={() => toggleActive(selected)}
-                    className={`rounded-full border px-2 py-1 text-[10px] transition ${
-                      selected.is_active ? 'border-rose-400/30 text-rose-300 hover:bg-rose-500/10' : 'border-emerald-400/30 text-emerald-300 hover:bg-emerald-500/10'
+                    className={`rounded-full border min-h-[44px] px-3 text-sm transition ${
+                      selected.is_active ? 'border-danger/30 text-danger hover:bg-danger-tint' : 'border-positive/30 text-positive hover:bg-positive-tint'
                     }`}>
                     {selected.is_active ? 'Désactiver' : 'Activer'}
                   </button>
@@ -471,33 +468,33 @@ export default function AdminPage() {
                     { l: 'Attitude', v: selected.abilities_score },
                     { l: 'Skills', v: selected.skills_score },
                   ].map(({ l, v }) => (
-                    <div key={l} className="rounded-xl bg-white/5 border border-white/10 p-3">
-                      <p className="text-[10px] text-white/40">{l}</p>
-                      <p className="text-lg font-bold text-white">{Math.round(v)}<span className="text-xs text-white/30">/100</span></p>
-                      <div className="mt-1 h-1 rounded-full bg-white/10">
-                        <div className="h-full rounded-full bg-indigo-500" style={{ width: `${Math.min(v, 100)}%` }} />
+                    <div key={l} className="rounded-lg bg-sunken border border-line p-3">
+                      <p className="text-xs text-ink-faint">{l}</p>
+                      <p className="text-lg font-bold text-ink">{Math.round(v)}<span className="text-xs text-ink-faint">/100</span></p>
+                      <div className="mt-1 h-1 rounded-full bg-sunken">
+                        <div className="h-full rounded-full bg-brand" style={{ width: `${Math.min(v, 100)}%` }} />
                       </div>
                     </div>
                   ))}
                 </div>
 
                 <div className="space-y-1">
-                  <p className="text-[10px] uppercase tracking-wider text-white/40">Infos</p>
-                  <p className="text-xs text-white/60">Inscrit : {new Date(selected.created_at).toLocaleDateString('fr-FR')}</p>
-                  <p className="text-xs text-white/60">Dernière connexion : {selected.last_login_at ? new Date(selected.last_login_at).toLocaleDateString('fr-FR') : '—'}</p>
-                  <p className="text-xs text-white/60">Dernier test : {selected.last_assessment_at ? new Date(selected.last_assessment_at).toLocaleDateString('fr-FR') : '—'}</p>
-                  <p className="text-xs text-white/60">Total tests : {selected.total_assessments}</p>
+                  <p className="text-xs text-ink-faint">Infos</p>
+                  <p className="text-xs text-ink-faint">Inscrit : {new Date(selected.created_at).toLocaleDateString('fr-FR')}</p>
+                  <p className="text-xs text-ink-faint">Dernière connexion : {selected.last_login_at ? new Date(selected.last_login_at).toLocaleDateString('fr-FR') : '—'}</p>
+                  <p className="text-xs text-ink-faint">Dernier test : {selected.last_assessment_at ? new Date(selected.last_assessment_at).toLocaleDateString('fr-FR') : '—'}</p>
+                  <p className="text-xs text-ink-faint">Total tests : {selected.total_assessments}</p>
                 </div>
 
                 {candidateAssessments.length > 0 && (
                   <div className="space-y-2">
-                    <p className="text-[10px] uppercase tracking-wider text-white/40">Historique assessments</p>
+                    <p className="text-xs text-ink-faint">Historique assessments</p>
                     <div className="space-y-1 max-h-40 overflow-y-auto">
                       {candidateAssessments.map((a) => (
-                        <div key={a.id} className="flex items-center justify-between rounded-lg bg-white/5 px-3 py-2">
+                        <div key={a.id} className="flex items-center justify-between rounded-lg bg-sunken px-3 py-2">
                           <div>
-                            <p className="text-xs text-white capitalize">{a.type}</p>
-                            <p className="text-[10px] text-white/40">{new Date(a.created_at).toLocaleDateString('fr-FR')}</p>
+                            <p className="text-xs text-ink capitalize">{a.type}</p>
+                            <p className="text-xs text-ink-faint">{new Date(a.created_at).toLocaleDateString('fr-FR')}</p>
                           </div>
                           <ScoreBadge value={a.score} />
                         </div>
@@ -514,41 +511,41 @@ export default function AdminPage() {
       {/* Create candidate modal */}
       {showCreate && (
         <>
-          <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm" onClick={() => setShowCreate(false)} />
-          <div className="fixed left-1/2 top-1/2 z-50 w-96 -translate-x-1/2 -translate-y-1/2 rounded-2xl border border-white/15 bg-[#0a0f1e] p-6 shadow-2xl">
+          <div className="fixed inset-0 z-50 bg-ink/50" onClick={() => setShowCreate(false)} />
+          <div role="dialog" aria-modal="true" aria-label="Nouveau candidat" className="fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-xl border border-line bg-surface p-6">
             <div className="flex items-center justify-between mb-4">
-              <p className="text-sm font-semibold text-white">Nouveau candidat</p>
-              <button onClick={() => setShowCreate(false)} className="text-white/40 hover:text-white"><X size={16} /></button>
+              <p className="text-sm font-semibold text-ink">Nouveau candidat</p>
+              <button onClick={() => setShowCreate(false)} aria-label="Fermer" className="flex h-11 w-11 items-center justify-center rounded-lg text-ink-faint hover:bg-sunken"><X size={16} /></button>
             </div>
             <div className="space-y-3">
               <div>
-                <label className="text-xs text-white/50">Email <span className="text-white/30">(servira d'identifiant de connexion)</span></label>
-                <input value={newEmail} onChange={e => setNewEmail(e.target.value)}
+                <label htmlFor="new-email" className="text-xs text-ink-faint">E-mail <span className="text-ink-faint">(servira d'identifiant de connexion)</span></label>
+                <input id="new-email" type="email" value={newEmail} onChange={e => setNewEmail(e.target.value)}
                   placeholder="candidat@example.com"
-                  className="mt-1 w-full rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs text-white focus:border-indigo-400/60 focus:outline-none"
+                  className="field mt-1 w-full"
                 />
               </div>
               <div>
-                <label className="text-xs text-white/50">Nom affiché <span className="text-white/30">(optionnel)</span></label>
-                <input value={newName} onChange={e => setNewName(e.target.value)}
+                <label htmlFor="new-name" className="text-xs text-ink-faint">Nom affiché <span className="text-ink-faint">(optionnel)</span></label>
+                <input id="new-name" value={newName} onChange={e => setNewName(e.target.value)}
                   placeholder="Prénom Nom"
-                  className="mt-1 w-full rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs text-white focus:border-indigo-400/60 focus:outline-none"
+                  className="field mt-1 w-full"
                 />
               </div>
 
               {createError && (
-                <div className="rounded-xl bg-rose-500/10 border border-rose-400/20 px-3 py-2 text-xs text-rose-200/90">
+                <div className="rounded-lg bg-danger-tint border border-danger/30 px-3 py-2 text-xs text-danger">
                   {createError}
                 </div>
               )}
 
               {/* Login info box */}
-              <div className="rounded-xl bg-indigo-500/10 border border-indigo-400/20 px-3 py-2.5 text-xs text-indigo-200/80 space-y-0.5">
-                <p className="font-medium text-indigo-300">ℹ️ Connexion sans mot de passe</p>
-                <p>Le candidat se connecte sur <span className="font-mono text-white/70">/login</span> avec son email uniquement. Aucun mot de passe n'est requis.</p>
+              <div className="rounded-lg bg-brand-tint border border-brand/30 px-3 py-2.5 text-xs text-brand space-y-0.5">
+                <p className="font-medium text-brand">Connexion sans mot de passe</p>
+                <p>Le candidat se connecte sur <span className="font-mono text-ink-soft">/login</span> avec son email uniquement. Aucun mot de passe n'est requis.</p>
               </div>
               <button onClick={createCandidate} disabled={creating || !newEmail.trim()}
-                className="w-full rounded-xl bg-indigo-500 py-2 text-xs font-semibold text-white hover:bg-indigo-400 transition disabled:opacity-50">
+                className="btn-primary w-full">
                 {creating ? 'Création...' : 'Créer le candidat'}
               </button>
             </div>

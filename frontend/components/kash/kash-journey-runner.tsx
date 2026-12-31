@@ -1,8 +1,14 @@
 'use client';
 
-import Link from 'next/link';
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Brain, FileText, Video, Code, CheckCircle2, Circle, Loader2, Mic, Sparkles } from 'lucide-react';
+import type { ReactNode, RefObject } from 'react';
+import { Check, ChevronDown } from 'lucide-react';
+
+import { AttitudeIcon, InterviewIcon, KnowledgeIcon, SkillsIcon } from '@/components/ui/icons';
+import { Meter } from '@/components/ui/meter';
+import { AssistantPopup } from '@/components/onboarding/assistant-popup';
+import { TagList } from '@/components/results/panels';
+import { label } from '@/lib/labels';
 
 import {
   analyzeHabitsInterview,
@@ -16,7 +22,7 @@ import type {
   HabitsInterviewAnswer,
 } from '@/lib/types';
 import { WebcamAudioRecorder } from './WebcamAudioRecorder';
-import type { FaceTrackingStatus, WebcamAudioRecorderHandle } from './WebcamAudioRecorder';
+import type { WebcamAudioRecorderHandle } from './WebcamAudioRecorder';
 import { HabitsResultsView } from './HabitsResultsView';
 
 const interviewQuestions = [
@@ -146,12 +152,12 @@ export function KashJourneyRunner() {
     try {
       const res = await fetch(`${API_BASE_URL}/habits/psychometric/questions`);
       if (!res.ok) {
-        throw new Error(`Erreur chargement questionnaire Likert (${res.status})`);
+        throw new Error(`Le questionnaire n’a pas pu être chargé (erreur ${res.status}).`);
       }
       const questions = await res.json();
       setPsyQuestions(Array.isArray(questions) ? questions : []);
     } catch (err) {
-      setPsyError(err instanceof Error ? err.message : 'Erreur chargement questionnaire Likert');
+      setPsyError(err instanceof Error ? err.message : 'Le questionnaire n’a pas pu être chargé.');
     } finally {
       setPsyLoading(false);
     }
@@ -160,6 +166,15 @@ export function KashJourneyRunner() {
   useEffect(() => {
     void loadPsychometricQuestions();
   }, [loadPsychometricQuestions]);
+
+  // Une étape terminée ouvre la suivante ; chacune reste accessible en cliquant sur son titre.
+  const [openSteps, setOpenSteps] = useState<Record<number, boolean>>({ 1: true });
+  const toggleStep = (step: number) => setOpenSteps((prev) => ({ ...prev, [step]: !prev[step] }));
+  useEffect(() => {
+    const unlocked = [attitudeDone && 2, knowledgeDone && 3, interviewDone && 4].filter(Boolean) as number[];
+    if (!unlocked.length) return;
+    setOpenSteps((prev) => unlocked.reduce((next, step) => ({ ...next, [step]: true }), prev));
+  }, [attitudeDone, knowledgeDone, interviewDone]);
 
   // Auto-scroll to Knowledge section when abilities done
   useEffect(() => {
@@ -204,7 +219,7 @@ export function KashJourneyRunner() {
     e.preventDefault();
     const answered = Object.keys(psyAnswers).length;
     if (answered < psyQuestions.length) {
-      setPsyError(`Il faut répondre aux ${psyQuestions.length} questions Likert (${answered}/${psyQuestions.length} répondues)`);
+      setPsyError(`Il reste ${psyQuestions.length - answered} affirmation(s) à noter.`);
       return;
     }
     setPsySubmitting(true);
@@ -221,10 +236,10 @@ export function KashJourneyRunner() {
         setPsyResult(data);
         setAttitudeDone(true);
       } else {
-        setPsyError(data.detail ?? 'Erreur soumission psychometric');
+        setPsyError(data.detail ?? 'L’envoi de tes réponses a échoué. Réessaie.');
       }
     } catch (err) {
-      setPsyError(err instanceof Error ? err.message : 'Erreur soumission psychometric');
+      setPsyError(err instanceof Error ? err.message : 'L’envoi de tes réponses a échoué. Réessaie.');
     } finally {
       setPsySubmitting(false);
     }
@@ -255,9 +270,7 @@ export function KashJourneyRunner() {
   const interviewRecorderRef = useRef<WebcamAudioRecorderHandle | null>(null);
   const [pendingFinalAnalysis, setPendingFinalAnalysis] = useState(false);
   const pendingFinalResponsesRef = useRef<InterviewQuestionState[] | null>(null);
-  const [voiceActivityStamp, setVoiceActivityStamp] = useState(0);
   const [interviewRecorderRunning, setInterviewRecorderRunning] = useState(false);
-  const [faceTrackingStatus, setFaceTrackingStatus] = useState<FaceTrackingStatus>('searching');
 
   // Continuous recording: single recorder for all questions
   const [continuousAudioSegments, setContinuousAudioSegments] = useState<string[]>([]);
@@ -283,31 +296,6 @@ export function KashJourneyRunner() {
   const currentInterviewTranscript = currentInterviewDraft.trim();
   const currentInterviewWordCount = currentInterviewTranscript ? currentInterviewTranscript.split(/\s+/).filter(Boolean).length : 0;
   const voiceDetected = interviewRecorderRunning || currentInterviewWordCount > 0;
-  const voiceBadgeClass = voiceDetected
-    ? 'border-emerald-400/30 bg-emerald-500/15 text-emerald-100'
-    : 'border-rose-400/30 bg-rose-500/10 text-rose-100';
-  const latestBrowserAttentionEvent = browserAttentionEvents[browserAttentionEvents.length - 1] ?? null;
-  const latestBrowserAttentionElapsed = latestBrowserAttentionEvent
-    ? Math.max(0, Math.round((Date.now() - latestBrowserAttentionEvent.occurred_at_ms) / 1000))
-    : null;
-  const attentionStatus = useMemo(() => {
-    if (browserAttentionEvents.length > 0) return 'off_focus';
-    if (faceTrackingStatus === 'missing') return 'face_missing';
-    if (faceTrackingStatus === 'moving') return 'moving';
-    if (faceTrackingStatus === 'detected' && interviewRecorderRunning) return 'ok';
-    if (faceTrackingStatus === 'unsupported') return 'unsupported';
-    return 'searching';
-  }, [browserAttentionEvents.length, faceTrackingStatus, interviewRecorderRunning]);
-  const attentionBadgeClass = attentionStatus === 'ok'
-    ? 'border-emerald-400/30 bg-emerald-500/15 text-emerald-100'
-    : attentionStatus === 'moving'
-      ? 'border-cyan-400/30 bg-cyan-500/15 text-cyan-100'
-      : attentionStatus === 'face_missing'
-        ? 'border-rose-400/30 bg-rose-500/10 text-rose-100'
-        : attentionStatus === 'off_focus'
-          ? 'border-amber-400/30 bg-amber-500/15 text-amber-100'
-          : 'border-white/10 bg-white/5 text-white/70';
-
   const interviewReady = useMemo(() => {
     return currentInterviewTranscript.length >= 10;
   }, [currentInterviewTranscript]);
@@ -327,15 +315,10 @@ export function KashJourneyRunner() {
 
   const handleInterviewTranscriptChange = useCallback((transcript: string) => {
     setCurrentInterviewDraft(transcript);
-    setVoiceActivityStamp(Date.now());
   }, []);
 
   const handleInterviewRecordingStateChange = useCallback((isRecording: boolean) => {
     setInterviewRecorderRunning(isRecording);
-  }, []);
-
-  const handleFaceDetectionChange = useCallback((status: FaceTrackingStatus) => {
-    setFaceTrackingStatus(status);
   }, []);
 
   const submitHabitsInterview = useCallback(async (
@@ -370,7 +353,7 @@ export function KashJourneyRunner() {
       setInterviewAnalysis(analysis);
       setInterviewDone(true);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Échec analyse multimodale');
+      setError(err instanceof Error ? err.message : 'L’analyse de l’entretien a échoué. Réessaie.');
     } finally {
       setInterviewAnalysisLoading(false);
     }
@@ -487,7 +470,7 @@ export function KashJourneyRunner() {
         } catch {}
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Échec upload CV');
+      setError(err instanceof Error ? err.message : 'Ton CV n’a pas pu être envoyé. Réessaie.');
     } finally {
       setLoadingStep(null);
     }
@@ -518,529 +501,343 @@ export function KashJourneyRunner() {
         setSkillsDone(true);
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Échec soumission challenge');
+      setError(err instanceof Error ? err.message : 'L’envoi du cas pratique a échoué. Réessaie.');
     } finally {
       setPracticalLoading(false);
     }
   }
 
+  const answeredCount = Object.keys(psyAnswers).length;
+  const alertBox = error && (
+    <p role="alert" className="rounded-lg bg-danger-tint px-4 py-3 text-danger">
+      {error}
+    </p>
+  );
+
   return (
-    <section className="glass-panel p-6 space-y-6 animate-fade-in">
-      <div className="flex items-start justify-between gap-3 flex-wrap">
-        <div>
-          <p className="text-sm uppercase tracking-[0.3em] text-mist/70">KASH full journey</p>
-          <h1 className="text-2xl font-bold text-white mt-2">Passer les 4 tests avant le résultat final</h1>
-          <p className="text-sm text-white/70 mt-2">
-            Ordre recommandé: Attitude test → Upload CV (Knowledge) → Entretien webcam → Upload code (Skills) → Résultat.
+    <div className="space-y-6">
+      <header>
+        <div className="flex items-start justify-between gap-4">
+          <h1 className="page-title">Ton bilan KASH</h1>
+          <AssistantPopup />
+        </div>
+        <p className="mt-2 text-ink-soft">Quatre étapes, à faire dans l’ordre. Garde cette page ouverte jusqu’au résultat.</p>
+        <div className="mt-5" role="status">
+          <p className="mb-2 text-sm font-medium">
+            {completedCount === 0 ? 'Première étape' : `${completedCount} étape${completedCount > 1 ? 's' : ''} sur 4 terminée${completedCount > 1 ? 's' : ''}`}
           </p>
+          <Meter value={completedCount * 25} label="Progression du bilan" tone="positive" />
         </div>
-        <span className="rounded-full border border-white/20 bg-white/5 px-4 py-1 text-xs text-white/80">
-          {completedCount}/4 complétés
-        </span>
-      </div>
+      </header>
 
-      {/* Progress bar */}
-      <div className="flex items-center gap-2">
-        {[
-          { label: 'Attitude', done: attitudeDone, icon: Brain, color: 'text-abilities' },
-          { label: 'Knowledge', done: knowledgeDone, icon: FileText, color: 'text-knowledge' },
-          { label: 'Habits', done: interviewDone, icon: Video, color: 'text-habits' },
-          { label: 'Skills', done: skillsDone, icon: Code, color: 'text-skills' },
-        ].map((step, i) => {
-          const Icon = step.icon;
-          return (
-            <div key={step.label} className="flex items-center gap-2 flex-1">
-              <div className={`flex items-center gap-2 rounded-xl px-3 py-2 border transition-all ${step.done ? 'border-emerald-400/30 bg-emerald-500/10' : 'border-white/10 bg-white/5'}`}>
-                {step.done ? <CheckCircle2 size={18} className="text-emerald-400" /> : <Icon size={18} className={step.color} />}
-                <span className={`text-xs font-medium ${step.done ? 'text-emerald-300' : 'text-white/70'}`}>{step.label}</span>
-              </div>
-              {i < 3 && <div className={`h-px flex-1 ${step.done ? 'bg-emerald-400/40' : 'bg-white/10'}`} />}
-            </div>
-          );
-        })}
-      </div>
-
-      <article className={`rounded-2xl border p-5 space-y-3 transition-all ${attitudeDone ? 'border-emerald-400/20 bg-emerald-500/5' : 'border-abilities/20 bg-abilities/5'}`}>
-        <div className="flex items-center gap-3">
-          <div className={`step-dot h-8 w-8 ${attitudeDone ? 'step-dot-done' : 'step-dot-active'}`}>
-            {attitudeDone ? '✓' : '1'}
-          </div>
-          <div>
-            <p className="text-sm font-bold text-white">Attitude</p>
-            <p className="text-xs text-white/50">20 questions Likert 1-5.</p>
-          </div>
-        </div>
-
+      <Step
+        number={1}
+        title="Attitude"
+        summary="20 affirmations à noter de 1 à 5"
+        icon={AttitudeIcon}
+        tile="bg-abilities-tint text-abilities"
+        done={attitudeDone}
+        open={!!openSteps[1]}
+        onToggle={toggleStep}
+      >
         {attitudeDone && psyResult ? (
-          <div className="rounded-xl bg-emerald-500/10 border border-emerald-300/30 p-3 space-y-2">
-            <p className="text-sm text-emerald-200">
-              ✓ Questionnaire Likert terminé — Score&nbsp;: {Math.round(psyResult.overall_habits_score)}/100 ({psyResult.discipline_level})
+          <Result title={`Score : ${Math.round(psyResult.overall_habits_score)} / 100`}>Tes réponses sont enregistrées.</Result>
+        ) : psyLoading ? (
+          <p role="status" className="text-ink-soft">
+            Chargement des affirmations…
+          </p>
+        ) : psyQuestions.length === 0 ? (
+          <div className="space-y-4">
+            <p role="alert" className="text-danger">
+              {psyError ?? 'Aucune affirmation disponible.'}
             </p>
-            <p className="text-xs text-emerald-100/80">Tes réponses ont bien été enregistrées.</p>
+            <button type="button" onClick={() => void loadPsychometricQuestions()} className="btn-secondary">
+              Réessayer
+            </button>
           </div>
         ) : (
-          <>
-            {psyLoading ? (
-              <div className="rounded-xl border border-white/10 bg-white/5 p-3 text-xs text-white/60">
-                Chargement des 20 questions Likert...
-              </div>
-            ) : psyError ? (
-              <div className="rounded-xl border border-rose-400/30 bg-rose-500/10 p-3 space-y-2">
-                <p className="text-xs text-rose-200">{psyError}</p>
-                <button
-                  type="button"
-                  onClick={() => void loadPsychometricQuestions()}
-                  className="inline-flex rounded-full bg-white text-midnight px-4 py-2 text-xs font-semibold hover:bg-mist transition"
-                >
-                  Réessayer
-                </button>
-              </div>
-            ) : (
-              <form onSubmit={handleSubmitPsychometric} className="space-y-4">
-                <div className="rounded-xl bg-habits/10 border border-habits/30 p-3">
-                  <p className="text-xs font-semibold text-habits">Habits</p>
-                  <p className="text-xs text-white/50 mt-1">
-                    Réponds honnêtement sur l'échelle 1-5.
-                  </p>
-                </div>
-                <div className="space-y-3 max-h-[500px] overflow-y-auto pr-2">
-                  {psyQuestions.map((q, idx) => (
-                    <div key={q.id} className="rounded-xl border border-white/10 bg-white/5 p-3 space-y-2">
-                      <p className="text-xs text-white/80">
-                        <span className="text-white/40">Q{idx + 1}.</span> {q.text}
-                      </p>
-                      <p className="text-[10px] text-white/30 uppercase tracking-wider">{q.dimension} · {q.subscale}</p>
-                      <div className="flex gap-1.5 flex-wrap">
-                        {q.scale.labels.map((label: string, i: number) => (
-                          <label key={i} className={`flex items-center gap-1 rounded-lg px-2 py-1 text-[10px] cursor-pointer border transition ${psyAnswers[q.id] === i + 1 ? 'border-habits/50 bg-habits/20 text-habits' : 'border-white/10 bg-white/5 text-white/60 hover:bg-white/10'}`}>
-                            <input
-                              type="radio"
-                              name={`psy-${q.id}`}
-                              value={i + 1}
-                              checked={psyAnswers[q.id] === i + 1}
-                              onChange={() => setPsyAnswers((prev) => ({ ...prev, [q.id]: i + 1 }))}
-                              className="hidden"
-                            />
-                            <span>{i + 1}</span>
-                            <span className="hidden sm:inline">{label}</span>
-                          </label>
-                        ))}
-                      </div>
+          <form onSubmit={handleSubmitPsychometric}>
+            <p className="text-ink-soft">Réponds spontanément, il n’y a pas de bonne réponse.</p>
+            <ol className="mt-4">
+              {psyQuestions.map((q, idx) => (
+                <li key={q.id} className="border-t border-line py-5 first:border-t-0">
+                  <fieldset>
+                    <legend className="font-medium">
+                      {idx + 1}. {q.text}
+                    </legend>
+                    <div className="mt-3 grid grid-cols-5 gap-2">
+                      {q.scale.labels.map((text: string, i: number) => (
+                        <label
+                          key={text}
+                          className="flex min-h-[48px] cursor-pointer items-center justify-center rounded-lg border border-line-strong font-semibold transition-colors hover:bg-sunken has-[:checked]:border-brand has-[:checked]:bg-brand has-[:checked]:text-white has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[#8b5cf6]"
+                        >
+                          <input
+                            type="radio"
+                            name={`psy-${q.id}`}
+                            value={i + 1}
+                            checked={psyAnswers[q.id] === i + 1}
+                            onChange={() => setPsyAnswers((prev) => ({ ...prev, [q.id]: i + 1 }))}
+                            className="sr-only"
+                          />
+                          <span aria-hidden>{i + 1}</span>
+                          <span className="sr-only">{text}</span>
+                        </label>
+                      ))}
                     </div>
-                  ))}
-                </div>
-                <div className="flex items-center gap-3">
-                  <button
-                    type="submit"
-                    disabled={psySubmitting || psyQuestions.length === 0 || Object.keys(psyAnswers).length < psyQuestions.length}
-                    className="inline-flex rounded-full bg-white text-midnight px-4 py-2 text-xs font-semibold hover:bg-mist transition disabled:opacity-60"
-                  >
-                    {psySubmitting ? 'Évaluation...' : `Soumettre (${Object.keys(psyAnswers).length}/${psyQuestions.length})`}
-                  </button>
-                  {psyError && <p className="text-xs text-rose-300">{psyError}</p>}
-                </div>
-              </form>
-            )}
-          </>
+                    <div className="mt-1.5 flex justify-between gap-4 text-sm text-ink-faint" aria-hidden>
+                      <span>{q.scale.labels[0]}</span>
+                      <span className="text-right">{q.scale.labels[q.scale.labels.length - 1]}</span>
+                    </div>
+                  </fieldset>
+                </li>
+              ))}
+            </ol>
+            <div className="sticky bottom-0 -mx-5 -mb-5 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-b-xl border-t border-line bg-surface px-5 py-3 sm:-mx-6 sm:-mb-6 sm:px-6">
+              <button type="submit" disabled={psySubmitting || answeredCount < psyQuestions.length} className="btn-primary">
+                {psySubmitting ? 'Envoi…' : 'Valider mes réponses'}
+              </button>
+              <span className="text-sm text-ink-soft tabular-nums">
+                {answeredCount} sur {psyQuestions.length}
+              </span>
+              {psyError && (
+                <p role="alert" className="text-sm text-danger">
+                  {psyError}
+                </p>
+              )}
+            </div>
+          </form>
         )}
-      </article>
+      </Step>
 
-      <article ref={knowledgeSectionRef} className={`rounded-2xl border p-5 space-y-3 transition-all ${knowledgeDone ? 'border-emerald-400/20 bg-emerald-500/5' : 'border-knowledge/20 bg-knowledge/5'}`}>
-        <div className="flex items-center gap-3">
-          <div className={`step-dot h-8 w-8 ${knowledgeDone ? 'step-dot-done' : 'step-dot-active'}`}>
-            {knowledgeDone ? '✓' : '2'}
+      <Step
+        number={2}
+        title="Connaissances"
+        summary="Ton CV en PDF, DOCX ou TXT"
+        icon={KnowledgeIcon}
+        tile="bg-knowledge-tint text-knowledge"
+        done={knowledgeDone}
+        open={!!openSteps[2]}
+        onToggle={toggleStep}
+        sectionRef={knowledgeSectionRef}
+      >
+        {knowledgeDone && (
+          <Result title={knowledgeScore !== null ? `Score : ${Math.round(knowledgeScore)} / 100` : 'CV analysé'}>
+            {knowledgeFiliere && (
+              <p>
+                Filière détectée : <strong className="font-semibold">{knowledgeFiliere}</strong>
+              </p>
+            )}
+            {Object.keys(knowledgeTechDomains).length > 0 && (
+              <p>
+                Domaines techniques :{' '}
+                {Object.keys(knowledgeTechDomains)
+                  .map(label)
+                  .join(', ')}
+              </p>
+            )}
+          </Result>
+        )}
+        {knowledgeSkills.length > 0 && (
+          <div className="mt-5">
+            <h3 className="mb-3 font-semibold">{knowledgeSkills.length} compétences trouvées</h3>
+            <TagList items={knowledgeSkills} empty="" />
           </div>
-          <p className="text-sm font-bold text-white">Upload CV (Knowledge)</p>
-        </div>
-        <form className="flex flex-wrap gap-3 items-center" onSubmit={handleUploadCv}>
-          <input type="file" accept=".txt,.pdf,.docx" onChange={(e) => setCvFile(e.target.files?.[0] ?? null)} />
-          <button
-            type="submit"
-            disabled={!cvFile || loadingStep === 'knowledge'}
-            className="inline-flex rounded-full bg-white text-midnight px-4 py-2 text-xs font-semibold hover:bg-mist transition disabled:opacity-60"
-          >
-            {loadingStep === 'knowledge' ? 'Upload...' : 'Uploader CV'}
+        )}
+        <form className={`flex flex-col items-start gap-4 ${knowledgeDone ? 'mt-6 border-t border-line pt-5' : ''}`} onSubmit={handleUploadCv}>
+          <label htmlFor="cv" className="font-medium">
+            {knowledgeDone ? 'Envoyer un autre CV' : 'Choisis ton CV'}
+          </label>
+          <input id="cv" type="file" accept=".txt,.pdf,.docx" onChange={(e) => setCvFile(e.target.files?.[0] ?? null)} />
+          <button type="submit" disabled={!cvFile || loadingStep === 'knowledge'} className={knowledgeDone ? 'btn-secondary' : 'btn-primary'}>
+            {loadingStep === 'knowledge' ? 'Analyse en cours…' : 'Analyser mon CV'}
           </button>
-          {knowledgeDone && (
-            <div className="rounded-xl bg-emerald-500/10 border border-emerald-300/30 p-3 space-y-2 w-full">
-              <p className="text-sm text-emerald-200 font-medium">
-                ✓ CV analysé — Score global : {knowledgeScore !== null ? `${Math.round(knowledgeScore)}/100` : 'N/A'}
-              </p>
-              {knowledgeFiliere && (
-                <div className="space-y-1">
-                  <p className="text-xs text-white/60">Filière détectée :</p>
-                  <p className="text-sm text-white font-bold">{knowledgeFiliere}</p>
-                </div>
-              )}
-              {Object.keys(knowledgeTechDomains).length > 0 && (
-                <div className="space-y-1">
-                  <p className="text-xs text-white/60">Domaines techniques :</p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {Object.entries(knowledgeTechDomains).map(([domain, hits]) => (
-                      <span key={domain} className="rounded-full bg-knowledge/15 px-2.5 py-0.5 text-xs text-knowledge">
-                        {domain}: {hits}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              )}
-              <p className="text-xs text-white/50">
-                Pipeline : Data Cleaning → NLTK Tokenization → Stemming → TF-IDF → KNN Similarity
-              </p>
-              {knowledgeSkills.length > 0 && (
-                <div className="space-y-1">
-                  <p className="text-xs text-white/60">Skills extraites ({knowledgeSkills.length}) :</p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {knowledgeSkills.map((s) => (
-                      <span key={s} className="rounded-full bg-aurora/15 px-2.5 py-0.5 text-xs text-aurora">{s}</span>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
         </form>
-      </article>
+      </Step>
 
-      <article className={`rounded-2xl border p-5 space-y-3 transition-all ${interviewDone ? 'border-emerald-400/20 bg-emerald-500/5' : 'border-habits/20 bg-habits/5'}`}>
-        <div className="flex items-center justify-between gap-3 flex-wrap">
-          <div className="flex items-center gap-3">
-            <div className={`step-dot h-8 w-8 ${interviewDone ? 'step-dot-done' : 'step-dot-active'}`}>
-              {interviewDone ? '✓' : '3'}
-            </div>
-            <div>
-              <p className="text-sm font-bold text-white">Habits — Entretien comportemental</p>
-              <p className="text-xs text-white/60">Réponds uniquement à l’oral. La transcription s’affiche automatiquement et la caméra reste active pendant tout l’entretien.</p>
-            </div>
-          </div>
-          <span className="rounded-full border border-white/20 bg-white/5 px-3 py-1 text-[11px] text-white/70">
-            {currentInterviewIndex + 1}/{interviewQuestions.length}
-          </span>
-        </div>
-
+      <Step
+        number={3}
+        title="Entretien"
+        summary="3 questions à l’oral, face à la caméra"
+        icon={InterviewIcon}
+        tile="bg-habits-tint text-habits"
+        done={interviewDone}
+        open={!!openSteps[3]}
+        onToggle={toggleStep}
+      >
         {interviewAnalysisLoading && (
-          <div className="rounded-2xl border border-cyan-300/30 bg-cyan-500/10 p-4 text-sm text-cyan-100">
-            Analyse multimodale Habits en cours...
-          </div>
+          <p role="status" className="rounded-lg bg-brand-tint px-4 py-3 text-brand">
+            Analyse de ton entretien en cours…
+          </p>
         )}
 
         {!interviewAnalysisLoading && currentInterviewQuestion && currentInterviewResponse && !interviewDone && (
-          <div className="space-y-4">
-            {/* Continuous recorder — no key change, stays mounted */}
+          <div className="space-y-5">
+            <div>
+              <p className="label">
+                Question {currentInterviewIndex + 1} sur {interviewQuestions.length}
+              </p>
+              <h3 className="mt-1 font-display text-xl font-semibold leading-snug">{currentInterviewQuestion.question_text}</h3>
+            </div>
+
+            {/* Un seul enregistreur, monté pour les trois questions. */}
             <WebcamAudioRecorder
               key="continuous-habits-recorder"
-              title="Habits — Enregistrement continu"
+              title="Enregistrement de l’entretien"
               ref={interviewRecorderRef}
               onTranscriptChange={handleInterviewTranscriptChange}
               onRecordingStateChange={handleInterviewRecordingStateChange}
-              onFaceDetectionChange={handleFaceDetectionChange}
               onCaptureComplete={handleInterviewCaptureComplete}
             />
 
-            {browserAttentionEvents.length > 0 && (
-              <div className="rounded-xl border border-amber-400/30 bg-amber-500/10 p-3 text-xs text-amber-100">
-                Attention détectée : {browserAttentionEvents.length} événement(s) de focus/onglet hors entretien.
+            <div className="rounded-lg bg-sunken p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h4 className="font-semibold">Ta réponse</h4>
+                <span className={`flex items-center gap-2 text-sm ${voiceDetected ? 'text-positive' : 'text-ink-faint'}`}>
+                  <span className={`h-2 w-2 rounded-full ${voiceDetected ? 'bg-positive' : 'bg-line-strong'}`} aria-hidden />
+                  {voiceDetected ? `Micro actif, ${currentInterviewWordCount} mot${currentInterviewWordCount > 1 ? 's' : ''}` : 'Micro en attente'}
+                </span>
               </div>
-            )}
-
-            {continuousAudioSegments.length > 0 && (
-              <div className="rounded-xl bg-habits/10 border border-habits/30 p-2 text-xs text-habits">
-                ✓ {continuousAudioSegments.length} segment(s) audio capturé(s) · {continuousVideoFrames.length} frames vidéo
-              </div>
-            )}
-
-            <div className="space-y-4 rounded-2xl border border-white/10 bg-black/20 p-4">
-              <div className="space-y-2">
-                <p className="text-xs uppercase tracking-widest text-habits/60">
-                  Question {currentInterviewIndex + 1} / {interviewQuestions.length}
-                </p>
-                <p className="text-sm font-medium text-white">{currentInterviewQuestion.question_text}</p>
-              </div>
-
-              <div className="rounded-xl border border-white/10 bg-white/5 p-3 text-xs text-white/70 space-y-3">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-[11px] font-semibold ${voiceBadgeClass}`}>
-                    <span className={`h-2.5 w-2.5 rounded-full ${voiceDetected ? 'bg-emerald-300 animate-pulse' : 'bg-rose-300'}`} />
-                    {voiceDetected ? 'Voix détectée' : 'En attente de voix'}
-                  </span>
-                  <span className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-[11px] font-semibold ${
-                    faceTrackingStatus === 'detected' || faceTrackingStatus === 'moving'
-                      ? 'border-emerald-400/30 bg-emerald-500/15 text-emerald-100'
-                      : faceTrackingStatus === 'missing'
-                        ? 'border-rose-400/30 bg-rose-500/10 text-rose-100'
-                        : 'border-white/10 bg-white/5 text-white/70'
-                  }`}>
-                    <span className={`h-2.5 w-2.5 rounded-full ${faceTrackingStatus === 'detected' ? 'bg-emerald-300' : faceTrackingStatus === 'moving' ? 'bg-cyan-300 animate-pulse' : faceTrackingStatus === 'missing' ? 'bg-rose-300' : 'bg-slate-400'}`} />
-                    {faceTrackingStatus === 'detected'
-                      ? 'Visage détecté'
-                      : faceTrackingStatus === 'moving'
-                        ? 'Visage en mouvement'
-                        : faceTrackingStatus === 'missing'
-                          ? 'Visage absent'
-                          : faceTrackingStatus === 'unsupported'
-                            ? 'Visage non supporté'
-                            : 'Recherche visage'}
-                  </span>
-                  <span className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-[11px] font-semibold ${attentionBadgeClass}`}>
-                    <span className={`h-2.5 w-2.5 rounded-full ${
-                      attentionStatus === 'ok'
-                        ? 'bg-emerald-300 animate-pulse'
-                        : attentionStatus === 'moving'
-                          ? 'bg-cyan-300 animate-pulse'
-                          : attentionStatus === 'face_missing'
-                            ? 'bg-rose-300'
-                            : attentionStatus === 'off_focus'
-                              ? 'bg-amber-300 animate-pulse'
-                              : 'bg-slate-400'
-                    }`} />
-                    {attentionStatus === 'ok'
-                      ? 'Attention OK'
-                      : attentionStatus === 'moving'
-                        ? 'Attention en mouvement'
-                        : attentionStatus === 'face_missing'
-                          ? 'Attention réduite'
-                          : attentionStatus === 'off_focus'
-                            ? 'Hors focus'
-                            : attentionStatus === 'unsupported'
-                              ? 'Attention non supportée'
-                              : 'Analyse attention'}
-                  </span>
-                  <span className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-black/20 px-3 py-1 text-[11px] text-white/70">
-                    <Sparkles className={`h-3.5 w-3.5 text-cyan-300 ${voiceActivityStamp ? 'animate-pulse' : ''}`} />
-                    {currentInterviewWordCount} mot{currentInterviewWordCount > 1 ? 's' : ''}
-                  </span>
-                </div>
-                <p className="flex items-center gap-2 text-white/50 uppercase tracking-widest">
-                  <Sparkles className="h-3.5 w-3.5 text-cyan-300" />
-                  Transcription reconnue en continu
-                </p>
-                <p className="mt-2 text-sm text-white/90">
-                  {currentInterviewTranscript || 'Aucune transcription pour le moment. Lance l’enregistrement puis parle : le texte peut arriver avec un petit délai selon le navigateur.'}
-                </p>
-                <div className="flex items-center gap-1.5 pt-1">
-                  <span className={`h-2 w-2 rounded-full ${voiceDetected ? 'bg-emerald-300 animate-pulse' : 'bg-rose-300'}`} />
-                  <span className="h-1.5 w-10 rounded-full bg-white/10 overflow-hidden">
-                    <span className={`block h-full rounded-full ${voiceDetected ? 'bg-emerald-300 w-full animate-pulse' : 'bg-rose-300 w-2/3'}`} />
-                  </span>
-                  <span className="text-[11px] text-white/45">test micro</span>
-                </div>
-                <div className="flex items-center justify-between gap-3 rounded-lg border border-white/10 bg-black/20 px-3 py-2">
-                  <div>
-                    <p className={`text-[11px] font-semibold ${voiceDetected ? 'text-emerald-200' : 'text-rose-200'}`}>
-                      {voiceDetected ? 'Micro en écoute' : 'Micro en attente'}
-                    </p>
-                    <p className="text-[10px] text-white/40">
-                      {voiceDetected ? 'La transcription reçoit du texte en continu, avec une légère latence possible' : 'Parle pour voir le texte apparaître ici'}
-                    </p>
-                  </div>
-                  <div className="flex items-end gap-1.5 h-6" aria-hidden="true">
-                    {[0, 1, 2].map((bar) => (
-                      <span
-                        key={bar}
-                        className={`w-1.5 rounded-full transition-all duration-300 ${
-                          voiceDetected
-                            ? 'bg-emerald-300 animate-pulse'
-                            : 'bg-rose-300/40'
-                        }`}
-                        style={{
-                          height: voiceDetected
-                            ? `${50 + bar * 22}%`
-                            : `${22 + bar * 10}%`,
-                          animationDelay: voiceDetected ? `${bar * 120}ms` : '0ms',
-                        }}
-                      />
-                    ))}
-                  </div>
-                </div>
-
-                <div className="rounded-lg border border-white/10 bg-black/20 px-3 py-2 text-[11px] text-white/70">
-                  <p className="font-semibold text-white/80">Signal attention</p>
-                  <p className="mt-1 text-white/50">
-                    {latestBrowserAttentionEvent
-                      ? `${latestBrowserAttentionEvent.event_type ?? 'focus'} · il y a ${latestBrowserAttentionElapsed ?? 0}s`
-                      : attentionStatus === 'ok'
-                        ? 'Caméra et onglet stables.'
-                        : attentionStatus === 'moving'
-                          ? 'Le visage bouge, mais le focus reste stable.'
-                          : attentionStatus === 'face_missing'
-                            ? 'Le visage n’est pas visible sur les dernières frames.'
-                            : attentionStatus === 'unsupported'
-                              ? 'Le navigateur ne fournit pas cette détection.'
-                              : 'En attente d’un signal d’attention.'}
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between gap-3 flex-wrap">
-                <div className="text-xs text-white/60">
-                  {currentInterviewTranscript.length > 0 && `Transcrit: ${currentInterviewTranscript.length} chars`}
-                </div>
-                <button
-                  type="button"
-                  onClick={handleNextInterviewQuestion}
-                  disabled={!interviewReady || interviewAnalysisLoading}
-                  className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-white px-5 py-3 text-sm font-semibold text-midnight shadow-lg shadow-cyan-950/20 transition hover:bg-mist disabled:cursor-not-allowed disabled:bg-white/30 disabled:text-white/70 sm:w-auto"
-                >
-                  <Mic className="h-3.5 w-3.5" />
-                  {currentInterviewIndex < interviewQuestions.length - 1 ? 'Question suivante' : "Analyser l'entretien"}
-                </button>
-              </div>
-
-              {!interviewReady && (
-                <p className="text-xs text-yellow-300/80">
-                  Parle à voix haute puis clique sur « Question suivante » pour enregistrer ta réponse et passer à la suite.
-                </p>
-              )}
+              <p className={`mt-2 ${currentInterviewTranscript ? '' : 'text-ink-faint'}`}>
+                {currentInterviewTranscript || 'Démarre l’entretien et parle : le texte s’affiche ici avec un léger délai.'}
+              </p>
             </div>
+
+            <p className="text-sm text-ink-faint">
+              La caméra reste active pendant tout l’entretien, et les changements d’onglet sont pris en compte dans l’analyse
+              {browserAttentionEvents.length > 0 ? ` (${browserAttentionEvents.length} relevé${browserAttentionEvents.length > 1 ? 's' : ''}).` : '.'}
+            </p>
+
+            <button
+              type="button"
+              onClick={handleNextInterviewQuestion}
+              disabled={!interviewReady || interviewAnalysisLoading}
+              className={`${interviewReady ? 'btn-primary' : 'btn-secondary'} w-full sm:w-auto`}
+            >
+              {currentInterviewIndex < interviewQuestions.length - 1 ? 'Question suivante' : 'Terminer l’entretien'}
+            </button>
           </div>
         )}
 
         {interviewAnalysis && (
-          <div className="space-y-4">
+          <div className="space-y-6">
             <HabitsResultsView analysis={interviewAnalysis} />
-            {interviewAnalysis.attention_summary && (
-              <div className="rounded-2xl border border-amber-300/30 bg-amber-500/10 p-4 text-sm text-amber-50">
-                <p className="font-semibold text-amber-100">Surveillance d’attention</p>
-                <ul className="mt-2 space-y-1 text-xs text-amber-50/80">
-                  {interviewAnalysis.attention_summary.alerts?.map((alert) => (
-                    <li key={alert}>• {alert}</li>
-                  ))}
-                </ul>
-              </div>
-            )}
-            <div className="flex items-center justify-between gap-3 flex-wrap rounded-2xl border border-white/10 bg-white/5 p-4">
-              <div>
-                <p className="text-sm font-medium text-white">Entretien Habits terminé</p>
-                <p className="text-xs text-white/60">Tu peux maintenant passer à l’étape Skills pour finaliser le test KASH.</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => skillsSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
-                className="inline-flex rounded-full bg-white text-midnight px-4 py-2 text-xs font-semibold hover:bg-mist transition"
-              >
-                Continuer vers Skills
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => skillsSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+              className="btn-primary"
+            >
+              Passer aux compétences
+            </button>
           </div>
         )}
+      </Step>
 
-        {interviewDone && <span className="text-emerald-300 text-xs">Terminé</span>}
-      </article>
-
-      <article ref={skillsSectionRef} className={`rounded-2xl border p-5 space-y-3 transition-all ${skillsDone ? 'border-emerald-400/20 bg-emerald-500/5' : 'border-skills/20 bg-skills/5'}`}>
-        <div className="flex items-center gap-3">
-          <div className={`step-dot h-8 w-8 ${skillsDone ? 'step-dot-done' : 'step-dot-active'}`}>
-            {skillsDone ? '✓' : '4'}
-          </div>
-          <div>
-            <p className="text-sm font-bold text-white">Practical Challenge (Skills)</p>
-            {knowledgeFiliere && (
-              <p className="text-xs text-skills/80">Adapté à ta filière : {knowledgeFiliere}</p>
-            )}
-          </div>
-        </div>
-        <p className="text-xs text-white/60 ml-11">
-          Challenge pratique : réponds aux questions techniques liées à ton domaine. Le système évalue tes réponses avec scoring sémantique.
-        </p>
-
-        {!selectedPracticalChallenge && practicalChallenges.length === 0 && (
-          <p className="text-xs text-white/50 ml-11">
+      <Step
+        number={4}
+        title="Compétences"
+        summary={knowledgeFiliere ? `Un cas pratique pour ta filière : ${knowledgeFiliere}` : 'Un cas pratique adapté à ta filière'}
+        icon={SkillsIcon}
+        tile="bg-skills-tint text-skills"
+        done={skillsDone}
+        open={!!openSteps[4]}
+        onToggle={toggleStep}
+        sectionRef={skillsSectionRef}
+      >
+        {practicalChallenges.length === 0 ? (
+          <p className="text-ink-soft">
             {knowledgeDone
-              ? 'Chargement des challenges adaptés à ton domaine...'
-              : 'Upload ton CV d\'abord (étape 2) pour recevoir un challenge adapté à ta filière.'}
+              ? 'Aucun cas pratique n’a pu être chargé pour ta filière. Renvoie ton CV à l’étape 2 pour réessayer.'
+              : 'Envoie d’abord ton CV (étape 2) : le cas pratique dépend de ta filière.'}
           </p>
-        )}
-
-        {practicalChallenges.length > 0 && (
-          <form className="space-y-3" onSubmit={handleSubmitPracticalChallenge}>
-            {/* Challenge selector */}
-            <label className="block text-xs text-white/70 ml-11">
-              Challenge
-              <select
-                value={selectedPracticalChallenge?.id ?? ''}
-                onChange={(e) => {
-                  const ch = practicalChallenges.find((c: any) => c.id === e.target.value);
-                  setSelectedPracticalChallenge(ch ?? null);
-                  if (ch) {
-                    const init: Record<string, string> = {};
-                    ch.test_cases?.forEach((tc: any) => { init[tc.name] = ''; });
-                    setPracticalAnswers(init);
-                  }
-                  setPracticalResult(null);
-                }}
-                className="mt-1 w-full rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-sm"
-              >
-                {practicalChallenges.map((c: any) => (
-                  <option key={c.id} value={c.id}>{c.title} ({c.domain})</option>
-                ))}
-              </select>
-            </label>
-
-            {/* Challenge statement */}
-            {selectedPracticalChallenge && (
-              <div className="rounded-2xl border border-white/10 bg-white/5 p-4 space-y-2 ml-11">
-                <p className="text-xs uppercase tracking-widest text-white/40">Énoncé</p>
-                <pre className="whitespace-pre-wrap text-xs text-white/70">{selectedPracticalChallenge.statement}</pre>
-                <p className="text-[10px] text-white/40">{selectedPracticalChallenge.domain} · {selectedPracticalChallenge.difficulty} · {selectedPracticalChallenge.estimated_time_minutes}min</p>
+        ) : (
+          <form className="space-y-6" onSubmit={handleSubmitPracticalChallenge}>
+            {practicalChallenges.length > 1 && (
+              <div>
+                <label htmlFor="challenge" className="block font-medium">
+                  Cas pratique
+                </label>
+                <select
+                  id="challenge"
+                  value={selectedPracticalChallenge?.id ?? ''}
+                  onChange={(e) => {
+                    const ch = practicalChallenges.find((c: any) => c.id === e.target.value);
+                    setSelectedPracticalChallenge(ch ?? null);
+                    if (ch) {
+                      const init: Record<string, string> = {};
+                      ch.test_cases?.forEach((tc: any) => { init[tc.name] = ''; });
+                      setPracticalAnswers(init);
+                    }
+                    setPracticalResult(null);
+                  }}
+                  className="field mt-2 w-full"
+                >
+                  {practicalChallenges.map((c: any) => (
+                    <option key={c.id} value={c.id}>
+                      {c.title}
+                    </option>
+                  ))}
+                </select>
               </div>
             )}
 
-            {/* Questions */}
-            {selectedPracticalChallenge?.test_cases?.map((tc: any, idx: number) => (
-              <div key={tc.name} className="space-y-2 ml-11">
-                <p className="text-xs text-white/50 uppercase tracking-wider">
-                  Q{idx + 1}: {tc.question}
+            {selectedPracticalChallenge && (
+              <div className="rounded-lg bg-sunken p-4">
+                <h3 className="font-semibold">{selectedPracticalChallenge.title}</h3>
+                <p className="mt-2 whitespace-pre-wrap">{selectedPracticalChallenge.statement}</p>
+                <p className="mt-3 text-sm text-ink-faint">
+                  Difficulté : {label(selectedPracticalChallenge.difficulty).toLowerCase()}, environ {selectedPracticalChallenge.estimated_time_minutes} min
                 </p>
+              </div>
+            )}
+
+            {selectedPracticalChallenge?.test_cases?.map((tc: any, idx: number) => (
+              <div key={tc.name}>
+                <label htmlFor={`reponse-${tc.name}`} className="block font-medium">
+                  {idx + 1}. {tc.question}
+                </label>
                 <textarea
+                  id={`reponse-${tc.name}`}
                   value={practicalAnswers[tc.name] ?? ''}
                   onChange={(e) => setPracticalAnswers((prev) => ({ ...prev, [tc.name]: e.target.value }))}
-                  className="w-full min-h-[80px] rounded-xl border border-white/15 bg-black/20 p-3 text-sm text-white/90"
-                  rows={3}
-                  placeholder="Votre réponse..."
+                  className="field mt-2 w-full"
+                  rows={4}
                 />
               </div>
             ))}
 
-            <div className="ml-11">
-              <button
-                type="submit"
-                disabled={practicalLoading || !selectedPracticalChallenge}
-                className="inline-flex rounded-full bg-white text-midnight px-4 py-2 text-xs font-semibold hover:bg-mist transition disabled:opacity-60"
+            <button type="submit" disabled={practicalLoading || !selectedPracticalChallenge} className={skillsDone ? 'btn-secondary' : 'btn-primary'}>
+              {practicalLoading ? 'Évaluation en cours…' : 'Envoyer mes réponses'}
+            </button>
+
+            {practicalResult && Array.isArray(practicalResult.results) && (
+              <div
+                role="status"
+                className={`rounded-lg p-4 ${practicalResult.passed === practicalResult.total ? 'bg-positive-tint text-positive' : 'bg-warning-tint text-warning'}`}
               >
-                {practicalLoading ? 'Évaluation...' : 'Soumettre & Évaluer'}
-              </button>
-            </div>
-
-            {/* Results */}
-            {practicalResult && (
-              <div className={`rounded-2xl border p-4 ml-11 ${practicalResult.passed === practicalResult.total ? 'border-emerald-300/40 bg-emerald-500/10' : 'border-amber-300/40 bg-amber-500/10'}`}>
-                <p className="text-sm font-semibold text-white">
-                  Score : {Math.round(practicalResult.overall_score * 100)}% — Tests : {practicalResult.passed}/{practicalResult.total}
+                <p className="font-semibold">
+                  Score : {Math.round(practicalResult.overall_score * 100)} %, {practicalResult.passed} réponse(s) validée(s) sur {practicalResult.total}
                 </p>
-                <p className="text-xs text-white/60 mt-1">{practicalResult.recommendation}</p>
-                <div className="mt-3 space-y-2">
-                  {Array.isArray(practicalResult.results) && practicalResult.results.map((r: any) => (
-                    <div key={r.name} className="rounded-xl border border-white/10 bg-white/5 p-3">
-                      <p className="text-xs text-white/80 font-medium">
-                        {r.passed ? '✓' : '✗'} {r.name} <span className="text-white/40">({Math.round(r.score * 100)}%)</span>
-                      </p>
-                    </div>
+                {practicalResult.recommendation && <p className="mt-1">{practicalResult.recommendation}</p>}
+                <ul className="mt-2 text-sm">
+                  {practicalResult.results.map((r: any) => (
+                    <li key={r.name}>
+                      {label(r.name)} : {r.passed ? 'validé' : 'à revoir'} ({Math.round(r.score * 100)} %)
+                    </li>
                   ))}
-                </div>
+                </ul>
+                {practicalResult.passed < practicalResult.total && <p className="mt-2">Complète les réponses à revoir, puis renvoie-les.</p>}
               </div>
-            )}
-
-            {skillsDone && <span className="text-emerald-300 text-xs ml-11">Terminé ✓</span>}
-            {!skillsDone && practicalResult && practicalResult.passed < practicalResult.total && (
-              <span className="text-amber-200 text-xs ml-11">Améliore tes réponses pour passer tous les tests.</span>
             )}
           </form>
         )}
-      </article>
+      </Step>
+
+      {alertBox}
 
       {allDone && (
-        <div className="rounded-2xl border border-emerald-300/40 bg-gradient-to-r from-emerald-500/15 to-aurora/10 p-5 animate-fade-in">
-          <p className="text-emerald-200 text-sm font-bold">✓ Les 4 étapes KASH sont complétées.</p>
+        <section className="rounded-xl bg-brand p-6 text-white sm:p-8">
+          <h2 className="font-display text-2xl font-semibold">Bravo, ton bilan est complet</h2>
+          <p className="mt-2 text-white/90">Il ne reste qu’à calculer ton score global et tes pistes de métiers.</p>
           <button
             type="button"
             onClick={async () => {
@@ -1050,21 +847,80 @@ export function KashJourneyRunner() {
                 await generateIntelligenceAssessment({ industry: 'technology', career_goals: ['software_engineer'] });
                 window.location.href = '/intelligence/insights';
               } catch (err) {
-                setError(err instanceof Error ? err.message : 'Échec génération insights');
+                setError(err instanceof Error ? err.message : 'Le calcul du résultat a échoué. Réessaie.');
               } finally {
                 setGeneratingInsights(false);
               }
             }}
             disabled={generatingInsights}
-            className="btn-gradient mt-3 disabled:opacity-60"
+            className="btn-accent mt-5 w-full sm:w-auto"
           >
-            {generatingInsights ? 'Calcul du résultat...' : 'Voir le résultat global'}
-            <span aria-hidden>→</span>
+            {generatingInsights ? 'Calcul en cours…' : 'Voir mon résultat'}
           </button>
-        </div>
+        </section>
       )}
+    </div>
+  );
+}
 
-      {error && <p className="text-sm text-rose-300">{error}</p>}
+function Result({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div role="status" className="rounded-lg bg-positive-tint p-4 text-positive">
+      <p className="font-semibold">{title}</p>
+      <div className="mt-1">{children}</div>
+    </div>
+  );
+}
+
+function Step({
+  number,
+  title,
+  summary,
+  icon: Icon,
+  tile,
+  done,
+  open,
+  onToggle,
+  sectionRef,
+  children,
+}: {
+  number: number;
+  title: string;
+  summary: string;
+  icon: typeof AttitudeIcon;
+  tile: string;
+  done: boolean;
+  open: boolean;
+  onToggle: (step: number) => void;
+  sectionRef?: RefObject<HTMLElement>;
+  children: ReactNode;
+}) {
+  return (
+    <section ref={sectionRef} className="panel scroll-mt-20" aria-labelledby={`etape-${number}`}>
+      <h2 id={`etape-${number}`}>
+        <button
+          type="button"
+          onClick={() => onToggle(number)}
+          aria-expanded={open}
+          aria-controls={`etape-${number}-contenu`}
+          className="flex w-full items-center gap-4 rounded-xl p-5 text-left hover:bg-sunken sm:p-6"
+        >
+          <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-lg ${done ? 'bg-positive text-white' : tile}`}>
+            {done ? <Check size={24} aria-hidden /> : <Icon />}
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block font-display text-lg font-semibold">
+              {number}. {title}
+            </span>
+            <span className="block text-sm text-ink-faint">{done ? 'Terminé' : summary}</span>
+          </span>
+          <ChevronDown size={20} aria-hidden className={`shrink-0 text-ink-faint transition-transform ${open ? 'rotate-180' : ''}`} />
+        </button>
+      </h2>
+      {/* `hidden` et non un démontage : l'enregistrement de l'entretien doit survivre au repli. */}
+      <div id={`etape-${number}-contenu`} hidden={!open} className="border-t border-line p-5 sm:p-6">
+        {children}
+      </div>
     </section>
   );
 }

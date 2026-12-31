@@ -1,67 +1,79 @@
-import Link from 'next/link';
-import dynamic from 'next/dynamic';
+'use client';
 
-import { fetchIntelligenceProfile, fetchIntelligenceAssessments } from '@/lib/api';
+import { AssessmentActivityTimeline } from '@/components/dashboard/assessment-activity';
+import { RecommendationsPanel } from '@/components/dashboard/recommendations-panel';
+import { CareerPanel, InfluencePanel, StrengthsPanel } from '@/components/results/panels';
+import { DeepDiveHeader, EmptyResults, LoadError, PageSkeleton } from '@/components/ui/deep-dive';
+import { ScoreTrend } from '@/components/ui/score-trend';
+import { fetchIntelligenceAssessments, fetchIntelligenceProfile } from '@/lib/api';
+import { stageTaglines } from '@/lib/dashboard';
 import { buildIntelligenceInsightsView } from '@/lib/intelligence-view';
-import { InsightsHero } from '@/components/intelligence/insights-hero';
-import { IntelligenceFeatureImportance } from '@/components/intelligence/feature-importance';
-import { IntelligenceStrengthsPanel } from '@/components/intelligence/strengths-panel';
-import { CareerInsightsPanel } from '@/components/intelligence/career-insights';
-import { RecommendationHistoryPanel } from '@/components/intelligence/recommendation-history';
-import { IntelligenceAssessmentActivity } from '@/components/intelligence/assessment-activity';
+import { formatDate, label } from '@/lib/labels';
+import type { AssessmentActivity } from '@/lib/types';
+import { useResource } from '@/lib/use-resource';
 
-const IntelligenceTrendChart = dynamic(
-  () => import('@/components/intelligence/trend-chart'),
-  {
-    ssr: false,
-    loading: () => <div className="glass-panel h-64 animate-pulse" />,
+const load = async () => {
+  const [profile, assessments] = await Promise.all([fetchIntelligenceProfile(), fetchIntelligenceAssessments(5)]);
+  return { profile, assessments };
+};
+
+export default function IntelligenceInsightsPage() {
+  const { data, loading, retry } = useResource(load);
+  if (loading) return <PageSkeleton />;
+  if (!data) return <LoadError onRetry={retry} />;
+  if (!data.profile.total_assessments) {
+    return (
+      <main className="page">
+        <EmptyResults
+          title="Tes résultats arrivent après le bilan"
+          body="Termine les quatre étapes pour obtenir ton score global, les métiers qui te correspondent et des conseils pour progresser."
+        />
+      </main>
+    );
   }
-);
 
-async function loadInsights() {
-  try {
-    const [profile, assessments] = await Promise.all([
-      fetchIntelligenceProfile(),
-      fetchIntelligenceAssessments(5),
-    ]);
-
-    return buildIntelligenceInsightsView(profile, assessments);
-  } catch (error) {
-    console.error('Failed to load intelligence insights', error);
-    return buildIntelligenceInsightsView();
-  }
-}
-
-export default async function IntelligenceInsightsPage() {
-  const view = await loadInsights();
+  const view = buildIntelligenceInsightsView(data.profile, data.assessments);
 
   return (
-    <main className="mx-auto flex max-w-6xl flex-col gap-8 px-4 py-10 lg:px-0">
-      <div className="flex items-center justify-between gap-3 flex-wrap text-sm text-white/70">
-        <Link href="/" className="text-mist hover:text-white transition">
-          ← Back to dashboard
-        </Link>
-        <div className="inline-flex gap-2 text-xs text-white/60">
-          <span>Total assessments: {view.hero.totalAssessments}</span>
-          <span>• Updated {new Date(view.hero.lastUpdated).toLocaleDateString()}</span>
-        </div>
+    <main className="page">
+      <DeepDiveHeader
+        title="Résultats"
+        intro={stageTaglines[view.hero.careerStage] ?? stageTaglines.explorer}
+        score={view.hero.overallScore}
+        scoreLabel="Score KASH"
+        facts={[
+          { label: 'Niveau', value: label(view.hero.careerStage) },
+          { label: 'Fiabilité', value: `${Math.round(view.hero.confidence * 100)} %` },
+          { label: 'Bilans', value: view.hero.totalAssessments },
+          { label: 'Mis à jour', value: formatDate(view.hero.lastUpdated) },
+        ]}
+      />
+
+      <StrengthsPanel strengths={view.strengths} improvements={view.improvementAreas} />
+
+      <div className="grid items-start gap-6 lg:grid-cols-2">
+        <CareerPanel items={view.careerExplanations} />
+        <InfluencePanel items={view.featureImportance} />
+        <ScoreTrend points={view.trendPoints} />
+        <RecommendationsPanel
+          items={view.recommendationHistory.map((item) => ({
+            text: item.text,
+            priority: item.priority,
+            source: item.date ? formatDate(item.date) : '',
+          }))}
+        />
       </div>
 
-      <InsightsHero data={view.hero} />
-
-      <section className="grid gap-6 lg:grid-cols-[1.5fr_1fr]">
-        <IntelligenceTrendChart points={view.trendPoints} />
-        <IntelligenceFeatureImportance items={view.featureImportance} />
-      </section>
-
-      <IntelligenceStrengthsPanel strengths={view.strengths} improvementAreas={view.improvementAreas} />
-
-      <CareerInsightsPanel insights={view.careerExplanations} />
-
-      <section className="grid gap-6 lg:grid-cols-2">
-        <RecommendationHistoryPanel items={view.recommendationHistory} />
-        <IntelligenceAssessmentActivity assessments={view.assessments} />
-      </section>
+      <AssessmentActivityTimeline
+        items={view.assessments.map((item) => ({
+          id: item.assessment_id,
+          module: 'intelligence',
+          title: item.assessment_name,
+          date: item.created_at,
+          score: item.overall_score ?? 0,
+          status: item.status as AssessmentActivity['status'],
+        }))}
+      />
     </main>
   );
 }

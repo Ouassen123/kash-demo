@@ -3,17 +3,18 @@
 import { FormEvent, useMemo, useState } from 'react';
 
 import { startAttitudeAssessment, submitAttitudeAnswer } from '@/lib/api';
+import { Meter } from '@/components/ui/meter';
 import type { AttitudeAssessmentQuestion, SubmitAttitudeAnswerResponse } from '@/lib/types';
 
 const domainOptions = [
-  { value: 'memory', label: 'Memory' },
+  { value: 'memory', label: 'Mémoire' },
   { value: 'attention', label: 'Attention' },
-  { value: 'processing_speed', label: 'Processing speed' },
-  { value: 'executive_function', label: 'Executive function' },
-  { value: 'language', label: 'Language' },
-  { value: 'visual_spatial', label: 'Visual spatial' },
-  { value: 'problem_solving', label: 'Problem solving' },
-  { value: 'creativity', label: 'Creativity' },
+  { value: 'processing_speed', label: 'Vitesse de traitement' },
+  { value: 'executive_function', label: 'Fonctions exécutives' },
+  { value: 'language', label: 'Langage' },
+  { value: 'visual_spatial', label: 'Visuo-spatial' },
+  { value: 'problem_solving', label: 'Résolution de problèmes' },
+  { value: 'creativity', label: 'Créativité' },
 ] as const;
 
 export function AttitudeAssessmentRunner() {
@@ -21,7 +22,6 @@ export function AttitudeAssessmentRunner() {
   const [numQuestions, setNumQuestions] = useState(10);
   const [adaptive, setAdaptive] = useState(true);
 
-  const [assessmentId, setAssessmentId] = useState<string | null>(null);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [question, setQuestion] = useState<AttitudeAssessmentQuestion | null>(null);
   const [questionIndex, setQuestionIndex] = useState(0);
@@ -56,7 +56,6 @@ export function AttitudeAssessmentRunner() {
         adaptive,
       });
 
-      setAssessmentId(response.assessment_id);
       setSessionId(response.session_id);
       setQuestion(response.current_question);
       setQuestionIndex(response.question_number);
@@ -99,7 +98,6 @@ export function AttitudeAssessmentRunner() {
   }
 
   function resetRunner() {
-    setAssessmentId(null);
     setSessionId(null);
     setQuestion(null);
     setQuestionIndex(0);
@@ -111,128 +109,105 @@ export function AttitudeAssessmentRunner() {
   }
 
   return (
-    <section className="glass-panel p-6 space-y-5">
-      <div>
-        <p className="text-sm uppercase tracking-[0.3em] text-mist/70">Start assessment</p>
-        <p className="text-2xl font-semibold mt-1 text-white">Lancer le test Attitude</p>
-        <p className="text-sm text-white/70 mt-2">
-          Configure le domaine, lance le quiz Attitude, réponds aux questions, puis récupère le score final.
-        </p>
-      </div>
+    <section className="panel p-5 sm:p-6">
+      <h2 className="section-title">{sessionId ? 'Test en cours' : 'T’entraîner sur un domaine'}</h2>
 
       {!sessionId && (
-        <form className="grid gap-4 md:grid-cols-2" onSubmit={handleStartAssessment}>
-          <label className="flex flex-col gap-2 text-sm text-white/80">
-            Domaine
+        <form className="mt-4 grid items-end gap-4 sm:grid-cols-[1fr_10rem_auto]" onSubmit={handleStartAssessment}>
+          <div>
+            <label htmlFor="domaine" className="block font-medium">
+              Domaine
+            </label>
             <select
-              className="rounded-xl bg-white/5 border border-white/15 px-3 py-2"
+              id="domaine"
+              className="field mt-2 w-full"
               value={domain}
               onChange={(e) => setDomain(e.target.value as (typeof domainOptions)[number]['value'])}
             >
               {domainOptions.map((option) => (
-                <option key={option.value} value={option.value} className="text-black">
+                <option key={option.value} value={option.value}>
                   {option.label}
                 </option>
               ))}
             </select>
-          </label>
-
-          <label className="flex flex-col gap-2 text-sm text-white/80">
-            Nombre de questions (5-50)
+          </div>
+          <div>
+            <label htmlFor="nb-questions" className="block font-medium">
+              Questions (5 à 50)
+            </label>
             <input
+              id="nb-questions"
               type="number"
               min={5}
               max={50}
               value={numQuestions}
               onChange={(e) => setNumQuestions(Number(e.target.value))}
-              className="rounded-xl bg-white/5 border border-white/15 px-3 py-2"
+              className="field mt-2 w-full"
             />
-          </label>
-
-          <label className="inline-flex items-center gap-2 text-sm text-white/80 md:col-span-2">
-            <input type="checkbox" checked={adaptive} onChange={(e) => setAdaptive(e.target.checked)} />
-            Mode adaptatif activé
-          </label>
-
-          <button
-            type="submit"
-            disabled={loading}
-            className="md:col-span-2 inline-flex justify-center rounded-full bg-white text-midnight px-6 py-2 text-sm font-semibold hover:bg-mist transition disabled:opacity-60"
-          >
-            {loading ? 'Démarrage...' : 'Commencer le test'}
+          </div>
+          <button type="submit" disabled={loading} className="btn-primary">
+            {loading ? 'Démarrage…' : 'Commencer le test'}
           </button>
+          <label className="flex min-h-[44px] items-center gap-3 sm:col-span-3">
+            <input type="checkbox" checked={adaptive} onChange={(e) => setAdaptive(e.target.checked)} className="h-5 w-5" />
+            Adapter la difficulté à mes réponses
+          </label>
         </form>
       )}
 
-      {sessionId && (
-        <div className="rounded-2xl border border-white/10 bg-white/5 p-4 text-sm text-white/80">
-          <p>Assessment ID: {assessmentId}</p>
-          <p>Session ID: {sessionId}</p>
-          <p>
-            Progression: {Math.min(questionIndex, totalQuestions)}/{totalQuestions} ({progressPct}%)
-          </p>
-        </div>
-      )}
-
       {isRunning && question && (
-        <form onSubmit={handleSubmitAnswer} className="space-y-4">
-          <div className="rounded-2xl border border-white/10 bg-white/5 p-4 space-y-3">
-            <p className="text-xs uppercase tracking-[0.2em] text-white/50">
-              Question {questionIndex} / {totalQuestions}
+        <form onSubmit={handleSubmitAnswer} className="mt-4 space-y-5">
+          <div>
+            <p className="mb-2 text-sm text-ink-faint">
+              Question {questionIndex} sur {totalQuestions}
+              {lastResult && !lastResult.quiz_completed && (lastResult.is_correct ? ', réponse précédente correcte' : ', réponse précédente incorrecte')}
             </p>
-            <p className="text-base text-white font-medium">{question.question_text}</p>
-            <div className="space-y-2">
+            <Meter value={progressPct} label="Progression du test" tone="abilities" />
+          </div>
+          <fieldset>
+            <legend className="text-lg font-semibold">{question.question_text}</legend>
+            <div className="mt-4 space-y-2">
               {question.options.map((option) => (
-                <label key={option} className="flex items-start gap-2 rounded-xl border border-white/10 bg-white/3 px-3 py-2">
+                <label
+                  key={option}
+                  className="flex min-h-[48px] cursor-pointer items-center gap-3 rounded-lg border border-line-strong px-4 py-2 transition-colors hover:bg-sunken has-[:checked]:border-brand has-[:checked]:bg-brand-tint"
+                >
                   <input
                     type="radio"
                     name="answer"
                     value={option}
                     checked={selectedAnswer === option}
                     onChange={(e) => setSelectedAnswer(e.target.value)}
+                    className="h-5 w-5 shrink-0"
                   />
-                  <span>{option}</span>
+                  {option}
                 </label>
               ))}
             </div>
-          </div>
-
-          <button
-            type="submit"
-            disabled={loading || !selectedAnswer}
-            className="inline-flex justify-center rounded-full bg-white text-midnight px-6 py-2 text-sm font-semibold hover:bg-mist transition disabled:opacity-60"
-          >
-            {loading ? 'Envoi...' : 'Valider la réponse'}
+          </fieldset>
+          <button type="submit" disabled={loading || !selectedAnswer} className="btn-primary">
+            {loading ? 'Envoi…' : 'Valider'}
           </button>
         </form>
       )}
 
       {isCompleted && (
-        <div className="rounded-2xl border border-emerald-300/30 bg-emerald-500/10 p-4 text-sm text-emerald-100 space-y-2">
-          <p className="font-semibold">Test terminé</p>
-          <p>
-            Score: {Math.round(lastResult?.results?.percentage ?? 0)}% ({lastResult?.results?.correct_answers ?? 0}/
-            {lastResult?.results?.total_questions ?? totalQuestions})
+        <div role="status" className="mt-4 space-y-4 rounded-lg bg-positive-tint p-4">
+          <p className="font-semibold text-positive">
+            Test terminé : {Math.round(lastResult?.results?.percentage ?? 0)} %, {lastResult?.results?.correct_answers ?? 0} bonnes réponses sur{' '}
+            {lastResult?.results?.total_questions ?? totalQuestions}
           </p>
-          <button
-            type="button"
-            onClick={resetRunner}
-            className="inline-flex rounded-full bg-white text-midnight px-5 py-2 text-xs font-semibold hover:bg-mist transition"
-          >
+          <button type="button" onClick={resetRunner} className="btn-secondary">
             Refaire un test
           </button>
         </div>
       )}
 
-      {lastResult && !lastResult.quiz_completed && (
-        <p className="text-xs text-white/60">
-          Dernière réponse: {lastResult.is_correct ? 'correcte' : 'incorrecte'}
+      {error && (
+        <p role="alert" className="mt-4 rounded-lg bg-danger-tint px-4 py-3 text-danger">
+          {error}
         </p>
       )}
-
-      {error && <p className="text-sm text-rose-300">{error}</p>}
     </section>
   );
 }
-
-export { AttitudeAssessmentRunner as AbilitiesAssessmentRunner };

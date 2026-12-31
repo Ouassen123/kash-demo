@@ -1,65 +1,90 @@
-import Link from 'next/link';
+'use client';
 
+import { BarList, Empty, Panel, TagList, TextList } from '@/components/results/panels';
+import { DeepDiveHeader, EmptyResults, LoadError, PageSkeleton } from '@/components/ui/deep-dive';
 import { fetchKnowledgeProfile } from '@/lib/api';
 import { buildKnowledgeDeepDiveView } from '@/lib/knowledge-view';
-import { KnowledgeHero } from '@/components/knowledge/knowledge-hero';
-import { SkillCategoryChart } from '@/components/knowledge/skill-category-chart';
-import { TopSkillsList } from '@/components/knowledge/top-skills';
-import { KnowledgeSkillGapPanel } from '@/components/knowledge/skill-gap-panel';
-import { CareerSuggestionsPanel } from '@/components/knowledge/career-suggestions';
-import { LatestKnowledgeAssessment } from '@/components/knowledge/latest-assessment';
+import { label, priorityTone } from '@/lib/labels';
+import { useResource } from '@/lib/use-resource';
 
-async function loadKnowledgeProfile() {
-  try {
-    const profile = await fetchKnowledgeProfile();
-    return buildKnowledgeDeepDiveView(profile);
-  } catch (error) {
-    console.error('Failed to load knowledge profile', error);
-    return buildKnowledgeDeepDiveView(null);
+export default function KnowledgeDeepDivePage() {
+  const { data, loading, retry } = useResource(fetchKnowledgeProfile);
+  if (loading) return <PageSkeleton />;
+  if (!data) return <LoadError onRetry={retry} />;
+  if (!data.total_assessments) {
+    return (
+      <main className="page">
+        <EmptyResults
+          title="Ton CV n’a pas encore été analysé"
+          body="Dépose-le pendant le bilan : tu verras ici les compétences qu’il met en avant, les métiers proches de ton profil et ce qu’il te manque pour les viser."
+        />
+      </main>
+    );
   }
-}
 
-export default async function KnowledgeDeepDivePage() {
-  const view = await loadKnowledgeProfile();
+  const view = buildKnowledgeDeepDiveView(data);
+  const total = view.skillCategories.reduce((sum, item) => sum + item.count, 0) || 1;
+  const latest = view.latestAssessment;
 
   return (
-    <main className="mx-auto flex max-w-6xl flex-col gap-8 px-4 py-10 lg:px-0">
-      <div className="flex items-center justify-between gap-3 flex-wrap text-sm text-white/70">
-        <Link href="/" className="text-mist hover:text-white transition">
-          ← Back to dashboard
-        </Link>
-        <div className="inline-flex gap-2 text-xs text-white/60">
-          <span>Total assessments: {view.hero.totalAssessments}</span>
-          <span>• Tracked skills: {view.hero.topSkillCount}</span>
-        </div>
+    <main className="page">
+      <DeepDiveHeader
+        title="Connaissances"
+        intro="Ce que ton CV dit de toi, comparé aux compétences attendues dans les métiers."
+        score={view.hero.averageScore}
+        scoreLabel="Score moyen"
+        facts={[
+          { label: 'CV analysés', value: view.hero.totalAssessments },
+          { label: 'Métiers proches', value: view.hero.occupationsSuggested },
+          ...(latest
+            ? [
+                { label: 'Compétences repérées', value: latest.total_skills_found },
+                { label: 'Expérience', value: `${latest.experience_years.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} an(s)` },
+              ]
+            : []),
+        ]}
+      />
+
+      <div className="grid items-start gap-6 lg:grid-cols-2">
+        <Panel title="Répartition de tes compétences">
+          <BarList
+            tone="knowledge"
+            empty="Aucune catégorie repérée dans ton CV."
+            items={view.skillCategories.map((item) => ({ name: label(item.category), value: (item.count / total) * 100 }))}
+          />
+        </Panel>
+        <Panel title="Compétences principales">
+          <TagList items={view.topSkills} empty="Aucune compétence repérée dans ton CV." />
+        </Panel>
+        <Panel title="Ce qu’il te manque pour chaque métier">
+          {view.skillGaps.length === 0 && <Empty>Aucun écart repéré.</Empty>}
+          <ul>
+            {view.skillGaps.map((gap) => (
+              <li key={gap.occupation} className="row first:border-t-0 first:pt-0 last:pb-0">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="font-semibold">{label(gap.occupation)}</h3>
+                  <span className={`rounded-md px-2 py-0.5 text-sm font-medium ${priorityTone[gap.priority] ?? priorityTone.low}`}>
+                    {label(gap.priority)}
+                  </span>
+                </div>
+                <p className="mt-1 text-ink-soft">
+                  Tu couvres {Math.round(gap.skill_coverage * 100)} % des compétences attendues.
+                </p>
+                <p className="mt-1 text-sm">
+                  <span className="text-ink-faint">À acquérir :</span> {gap.missing_skills.join(', ') || '—'}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </Panel>
+        <Panel title="Métiers proches de ton profil">
+          <TextList items={view.careerSuggestions} empty="Aucun métier proposé pour l’instant." />
+        </Panel>
       </div>
 
-      <KnowledgeHero data={view.hero} />
-
-      <section className="grid gap-6 lg:grid-cols-[1.5fr_1fr]">
-        <SkillCategoryChart categories={view.skillCategories} />
-        <TopSkillsList skills={view.topSkills} />
-      </section>
-
-      <section className="grid gap-6 lg:grid-cols-2">
-        <KnowledgeSkillGapPanel gaps={view.skillGaps} />
-        <CareerSuggestionsPanel suggestions={view.careerSuggestions} />
-      </section>
-
-      <LatestKnowledgeAssessment assessment={view.latestAssessment ?? null} />
-
-      <section className="glass-panel p-6">
-        <p className="text-sm uppercase tracking-[0.3em] text-mist/70">Learning plan</p>
-        <p className="text-2xl font-semibold mt-1">Recommended next steps</p>
-        <ul className="mt-4 space-y-2 text-sm text-white/80">
-          {view.learningRecommendations.map((rec, idx) => (
-            <li key={`${rec}-${idx}`} className="flex items-start gap-2">
-              <span className="mt-1 inline-flex h-2 w-2 rounded-full bg-aurora" />
-              <span>{rec}</span>
-            </li>
-          ))}
-        </ul>
-      </section>
+      <Panel title="Pour progresser">
+        <TextList items={view.learningRecommendations} empty="Aucun conseil pour l’instant." />
+      </Panel>
     </main>
   );
 }

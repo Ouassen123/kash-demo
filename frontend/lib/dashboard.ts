@@ -10,18 +10,18 @@ import {
 } from './types';
 
 const domainLabels: Record<string, string> = {
-  knowledge: 'Knowledge',
+  knowledge: 'Connaissances',
   abilities: 'Attitude',
-  skills: 'Skills',
-  experience: 'Experience',
+  skills: 'Compétences',
+  experience: 'Expérience',
 };
 
 export const stageTaglines: Record<string, string> = {
-  explorer: 'Building awareness and mapping possibilities.',
-  beginner: 'Foundational capabilities formed—keep experimenting.',
-  intermediate: 'Skills compounding—double down on strengths.',
-  advanced: 'Leadership readiness emerging—refine your craft.',
-  expert: 'Driving innovation and mentoring others.',
+  explorer: 'Tu découvres tes points forts et les pistes qui te correspondent.',
+  beginner: 'Tes bases sont posées. Continue à expérimenter.',
+  intermediate: 'Tes compétences se renforcent. Appuie-toi sur tes points forts.',
+  advanced: 'Tu es prêt à prendre plus de responsabilités.',
+  expert: 'Tu fais progresser ton domaine et les personnes autour de toi.',
 };
 
 const skeletonProfile: IntelligenceProfile = {
@@ -41,64 +41,6 @@ const skeletonProfile: IntelligenceProfile = {
   skill_development_progress: {},
   career_stage: 'explorer',
   confidence: 0.2,
-};
-
-const sampleAssessments: IntelligenceAssessmentSummaryApi[] = [
-  {
-    assessment_id: 'sample-1',
-    assessment_name: 'Holistic Intelligence Scan',
-    status: 'completed',
-    created_at: new Date().toISOString(),
-    overall_score: 68,
-    confidence: 0.74,
-    career_stage: 'intermediate',
-    industry: 'technology',
-    career_goals_count: 2,
-    strengths_count: 3,
-    recommendations_count: 4,
-  },
-];
-
-const sampleSkills: SkillsProfile = {
-  user_id: 'placeholder-user',
-  total_assessments: 0,
-  technical_skills: {
-    skills_by_category: {
-      programming: [
-        { name: 'Python', confidence: 0.82, proficiency_level: 'advanced' },
-        { name: 'TypeScript', confidence: 0.74, proficiency_level: 'intermediate' },
-      ],
-    },
-    proficiency_distribution: {
-      beginner: 2,
-      intermediate: 4,
-      advanced: 3,
-      expert: 1,
-    },
-    total_unique_skills: 6,
-    top_skills: [
-      { name: 'Python', confidence: 0.82 },
-      { name: 'TypeScript', confidence: 0.74 },
-    ],
-  },
-  programming_languages: {
-    Python: 24,
-    TypeScript: 14,
-    Go: 6,
-  },
-  overall_performance: {
-    average_score: 68,
-    best_score: 82,
-    improvement_trend: 'improving',
-    skill_diversity: 6,
-    language_diversity: 3,
-  },
-  project_complexity_trend: [],
-  recommendations: [
-    'Deepen TypeScript architecture patterns.',
-    'Explore distributed systems design.',
-  ],
-  recent_activity: [],
 };
 
 function buildDomainScores(profile: IntelligenceProfile): DomainScore[] {
@@ -140,19 +82,11 @@ function deriveInsights(profile: IntelligenceProfile): Insight[] {
     if (!payload) return;
     insights.push({
       title,
-      description: typeof payload === 'string' ? payload : payload.summary ?? 'Insight available',
+      description: typeof payload === 'string' ? payload : payload.summary ?? '',
       priority: payload.priority ?? 'medium',
       supportingData: payload,
     });
   });
-
-  if (insights.length === 0) {
-    insights.push({
-      title: 'Intelligence assessments pending',
-      description: 'Run your first intelligence assessment to unlock personalized insights.',
-      priority: 'medium',
-    });
-  }
 
   return insights.slice(0, 4);
 }
@@ -170,41 +104,20 @@ function deriveRecommendations(profile: IntelligenceProfile, skills?: SkillsProf
     texts.forEach((text: string) => {
       items.push({
         text,
-        source: 'Intelligence',
+        source: 'Bilan global',
         priority: (rec.priority ?? 'medium') as RecommendationItem['priority'],
       });
     });
   });
 
   skills?.recommendations?.forEach((rec) => {
-    items.push({ text: rec, source: 'Skills', priority: 'medium' });
+    items.push({ text: rec, source: 'Compétences', priority: 'medium' });
   });
-
-  if (items.length === 0) {
-    items.push({
-      text: 'Complete the KASH assessment to receive tailored guidance.',
-      source: 'System',
-      priority: 'high',
-    });
-  }
 
   return items.slice(0, 5);
 }
 
 function buildAssessmentActivity(assessments: IntelligenceAssessmentSummaryApi[] = []): AssessmentActivity[] {
-  if (assessments.length === 0) {
-    return [
-      {
-        id: 'sample-activity',
-        module: 'intelligence',
-        title: 'Awaiting first intelligence assessment',
-        date: new Date().toISOString(),
-        score: 0,
-        status: 'in_progress',
-      },
-    ];
-  }
-
   return assessments.map((assessment) => ({
     id: assessment.assessment_id,
     module: 'intelligence',
@@ -230,15 +143,8 @@ function buildSkillsHighlight(skills?: SkillsProfile | null) {
   const topSkills = skills?.technical_skills?.top_skills ?? [];
 
   return {
-    languages: languageList.length ? languageList : [
-      { name: 'Python', percentage: 45 },
-      { name: 'TypeScript', percentage: 35 },
-      { name: 'Go', percentage: 20 },
-    ],
-    topSkills: topSkills.length ? topSkills : [
-      { name: 'Problem Solving', confidence: 0.78 },
-      { name: 'Systems Design', confidence: 0.71 },
-    ],
+    languages: languageList,
+    topSkills,
   };
 }
 
@@ -248,18 +154,14 @@ export function buildDashboardViewModel(data?: {
   skillsProfile?: SkillsProfile | null;
 }): DashboardViewModel {
   const profile = data?.intelligenceProfile ?? skeletonProfile;
-  const assessments = data?.intelligenceAssessments ?? sampleAssessments;
-  const skills = data?.skillsProfile ?? sampleSkills;
+  const assessments = data?.intelligenceAssessments ?? [];
+  const skills = data?.skillsProfile ?? null;
 
   const domainScores = buildDomainScores(profile);
   const trendPoints = (profile.kash_trend ?? []).slice(0, 8).reverse().map((point) => ({
     date: point.date,
     overall: point.overall_score,
   }));
-
-  if (trendPoints.length === 0 && profile.current_kash_score) {
-    trendPoints.push({ date: new Date().toISOString(), overall: profile.current_kash_score.overall });
-  }
 
   const insights = deriveInsights(profile);
   const recommendations = deriveRecommendations(profile, skills);

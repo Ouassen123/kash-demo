@@ -60,64 +60,64 @@ const MODEL_CONFIG: Record<ModelKey, {
     label: 'Knowledge',
     icon: FileText,
     color: 'text-knowledge',
-    cardClass: 'card-knowledge',
-    badgeClass: 'badge-knowledge',
+    cardClass: '',
+    badgeClass: 'bg-knowledge-tint text-knowledge',
     description: 'Analyse CV — TF-IDF + KNN + ESCO mapping',
   },
   abilities: {
     label: 'Attitude Quiz',
     icon: Brain,
     color: 'text-abilities',
-    cardClass: 'card-abilities',
-    badgeClass: 'badge-abilities',
+    cardClass: '',
+    badgeClass: 'bg-abilities-tint text-abilities',
     description: 'Entretien comportemental adaptatif — mindset, stress, communication',
   },
   habits: {
     label: 'Habits',
     icon: Video,
     color: 'text-habits',
-    cardClass: 'card-habits',
-    badgeClass: 'badge-habits',
+    cardClass: '',
+    badgeClass: 'bg-habits-tint text-habits',
     description: 'Entretien multimodal — spaCy + clarity/relevance scoring',
   },
   skills: {
     label: 'Skills',
     icon: Code,
     color: 'text-skills',
-    cardClass: 'card-skills',
-    badgeClass: 'badge-skills',
+    cardClass: '',
+    badgeClass: 'bg-skills-tint text-skills',
     description: 'Coding challenges — exécution + tests automatiques',
   },
   intelligence: {
     label: 'Intelligence',
     icon: Trophy,
-    color: 'text-intelligence',
-    cardClass: 'card-intelligence',
-    badgeClass: 'badge-intelligence',
+    color: 'text-brand',
+    cardClass: '',
+    badgeClass: 'bg-brand-tint text-brand',
     description: 'KASH scoring global — SHAP + career path analysis',
   },
   attitude: {
     label: 'Attitude',
     icon: Heart,
     color: 'text-abilities',
-    cardClass: 'card-abilities',
-    badgeClass: 'badge-abilities',
+    cardClass: '',
+    badgeClass: 'bg-abilities-tint text-abilities',
     description: 'Entretien vidéo — mindset, stress, comportement (Big Five signals)',
   },
   psychometric: {
     label: 'Habits (Psy)',
     icon: ClipboardList,
     color: 'text-habits',
-    cardClass: 'card-habits',
-    badgeClass: 'badge-habits',
+    cardClass: '',
+    badgeClass: 'bg-habits-tint text-habits',
     description: 'Questionnaire psychométrique — Big Five + Grit + Discipline',
   },
   practical: {
     label: 'Skills (Practical)',
     icon: Wrench,
     color: 'text-skills',
-    cardClass: 'card-skills',
-    badgeClass: 'badge-skills',
+    cardClass: '',
+    badgeClass: 'bg-skills-tint text-skills',
     description: 'Exercices pratiques adaptatifs — électricité, mécanique, qualité, logistique',
   },
 };
@@ -158,40 +158,39 @@ export default function ModelTestPage() {
   if (loading || !user) return null;
 
   return (
-    <div className="min-h-screen bg-[radial-gradient(circle_at_top,_rgba(91,129,255,0.15),_rgba(4,8,20,0.95))] flex">
+    <div className="mx-auto flex max-w-screen-2xl flex-col lg:flex-row">
       {/* Sidebar */}
-      <aside className="w-56 shrink-0 border-r border-white/10 bg-white/2 p-5 flex flex-col gap-6">
+      <aside className="shrink-0 border-b border-line bg-surface px-4 py-4 sm:px-6 lg:sticky lg:top-16 lg:h-[calc(100vh-4rem)] lg:w-60 lg:border-b-0 lg:border-r lg:py-6">
         <div>
-          <p className="text-xs uppercase tracking-widest text-white/40">KASH Admin</p>
-          <p className="text-lg font-bold gradient-text mt-1">Model Testing</p>
+          <p className="text-lg font-bold text-brand mt-1">Administration</p>
         </div>
-        <nav className="flex flex-col gap-1">
-          <Link href="/admin" className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm text-white/60 hover:bg-white/5 transition">
+        <nav aria-label="Administration" className="mt-3 flex gap-1 overflow-x-auto lg:mt-6 lg:flex-col">
+          <Link href="/admin" className="flex min-h-[44px] shrink-0 items-center gap-2 rounded-lg px-3 text-sm text-ink-soft hover:bg-sunken">
             <ArrowLeft size={15} /> Candidats
           </Link>
-          <div className="flex items-center gap-2 rounded-xl bg-white/10 px-3 py-2 text-sm text-white">
-            <FlaskConical size={15} /> Model Test Lab
+          <div className="flex min-h-[44px] shrink-0 items-center gap-2 rounded-lg bg-brand-tint px-3 text-sm font-medium text-brand">
+            <FlaskConical size={15} /> Tester les modèles
           </div>
-          <Link href="/knowledge/train-model" className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm text-white/60 hover:bg-white/5 transition">
-            <Brain size={15} /> ML Training
+          <Link href="/knowledge/train-model" className="flex min-h-[44px] shrink-0 items-center gap-2 rounded-lg px-3 text-sm text-ink-soft hover:bg-sunken">
+            <Brain size={15} /> Entraîner le modèle
           </Link>
-          <Link href="/" className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm text-white/60 hover:bg-white/5">
-            <Trophy size={15} /> Dashboard
+          <Link href="/" className="flex min-h-[44px] shrink-0 items-center gap-2 rounded-lg px-3 text-sm text-ink-soft hover:bg-sunken">
+            <Trophy size={15} /> Vue candidat
           </Link>
         </nav>
-        <div className="mt-auto border-t border-white/10 pt-4">
-          <p className="text-xs text-white/40">{user.email}</p>
-          <p className="text-xs text-amber-300 mt-0.5">Admin</p>
+        <div className="mt-6 hidden border-t border-line pt-4 lg:block">
+          <p className="text-xs text-ink-faint">{user.email}</p>
+          <p className="text-xs text-warning mt-0.5">Admin</p>
         </div>
       </aside>
 
       {/* Main */}
-      <main className="flex-1 overflow-auto p-6 space-y-6">
+      <main className="min-w-0 flex-1 p-4 sm:p-6 space-y-6">
         {/* Header */}
         <div className="flex items-center justify-between flex-wrap gap-4">
           <div>
-            <h1 className="text-2xl font-bold text-white">Model Test Laboratory</h1>
-            <p className="text-sm text-white/60 mt-1">
+            <h1 className="page-title">Tester les modèles</h1>
+            <p className="text-sm text-ink-faint mt-1">
               Test chaque modèle KASH individuellement — vérifie les résultats, l'efficacité et le statut d'apprentissage.
             </p>
           </div>
@@ -208,8 +207,8 @@ export default function ModelTestPage() {
                 onClick={() => setActiveTab(key)}
                 className={`flex items-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-medium transition-all ${
                   activeTab === key
-                    ? `${cfg.cardClass} border-white/20 text-white`
-                    : 'border-white/10 bg-white/5 text-white/60 hover:bg-white/10'
+                    ? `${cfg.cardClass} border-line text-ink`
+                    : 'border-line bg-sunken text-ink-faint hover:bg-line/60'
                 }`}
               >
                 <Icon size={16} className={cfg.color} />
@@ -239,22 +238,22 @@ function ResultCard({ result, title }: { result: TestResult | null; title: strin
   if (!result) return null;
   return (
     <div className={`rounded-2xl border p-5 animate-fade-in ${
-      result.success ? 'border-emerald-400/30 bg-emerald-500/5' : 'border-rose-400/30 bg-rose-500/5'
+      result.success ? 'border-positive/30 bg-positive-tint' : 'border-danger/30 bg-danger-tint'
     }`}>
       <div className="flex items-center gap-3 mb-4">
         {result.success ? (
-          <CheckCircle2 className="text-emerald-400" size={20} />
+          <CheckCircle2 className="text-positive" size={20} />
         ) : (
-          <XCircle className="text-rose-400" size={20} />
+          <XCircle className="text-danger" size={20} />
         )}
-        <p className="text-sm font-bold text-white">{title}</p>
-        <span className="ml-auto flex items-center gap-1.5 text-xs text-white/50">
+        <p className="text-sm font-bold text-ink">{title}</p>
+        <span className="ml-auto flex items-center gap-1.5 text-xs text-ink-faint">
           <Clock size={12} /> {result.durationMs.toFixed(0)}ms
         </span>
       </div>
 
       {result.error && (
-        <div className="rounded-xl bg-rose-500/10 border border-rose-400/20 px-4 py-3 text-sm text-rose-200 mb-3">
+        <div className="rounded-lg bg-danger-tint border border-danger/30 px-4 py-3 text-sm text-danger mb-3">
           {String(result.error)}
         </div>
       )}
@@ -273,7 +272,7 @@ function ResultDataDisplay({ data }: { data: any }) {
       {/* Key metrics */}
       <div className="grid gap-2 sm:grid-cols-3">
         {typeof data.composite_score === 'number' && (
-          <MetricCard label="Composite Score" value={`${data.composite_score.toFixed(1)}`} icon={<Target size={14} />} color="text-aurora" />
+          <MetricCard label="Composite Score" value={`${data.composite_score.toFixed(1)}`} icon={<Target size={14} />} color="text-positive" />
         )}
         {typeof data.normalized_score === 'number' && (
           <MetricCard label="Normalized Score" value={`${Math.round(data.normalized_score)}/100`} icon={<TrendingUp size={14} />} color="text-knowledge" />
@@ -288,59 +287,59 @@ function ResultDataDisplay({ data }: { data: any }) {
           <MetricCard label="Relevance" value={`${data.relevance_score.toFixed(1)}`} icon={<Activity size={14} />} color="text-skills" />
         )}
         {typeof data.score === 'number' && (
-          <MetricCard label="Score" value={`${data.score.toFixed(1)}%`} icon={<Target size={14} />} color="text-aurora" />
+          <MetricCard label="Score" value={`${data.score.toFixed(1)}%`} icon={<Target size={14} />} color="text-positive" />
         )}
         {typeof data.overall_score === 'number' && (
-          <MetricCard label="Overall KASH" value={`${data.overall_score.toFixed(1)}`} icon={<Trophy size={14} />} color="text-intelligence" />
+          <MetricCard label="Overall KASH" value={`${data.overall_score.toFixed(1)}`} icon={<Trophy size={14} />} color="text-brand" />
         )}
         {typeof data.processing_time_ms === 'number' && (
-          <MetricCard label="Processing Time" value={`${data.processing_time_ms.toFixed(0)}ms`} icon={<Clock size={14} />} color="text-mist" />
+          <MetricCard label="Processing Time" value={`${data.processing_time_ms.toFixed(0)}ms`} icon={<Clock size={14} />} color="text-brand" />
         )}
         {data.passed !== undefined && data.total !== undefined && (
-          <MetricCard label="Tests Passed" value={`${data.passed}/${data.total}`} icon={<CheckCircle2 size={14} />} color="text-emerald-400" />
+          <MetricCard label="Tests Passed" value={`${data.passed}/${data.total}`} icon={<CheckCircle2 size={14} />} color="text-positive" />
         )}
       </div>
 
       {/* Strengths / improvements */}
       {Array.isArray(data.strengths) && data.strengths.length > 0 && (
         <div>
-          <p className="text-xs uppercase tracking-widest text-emerald-300/70 mb-2">Strengths</p>
+          <p className="text-xs text-positive mb-2">Strengths</p>
           <div className="flex flex-wrap gap-2">
             {data.strengths.map((s: string, i: number) => (
-              <span key={i} className="badge badge-knowledge">{s}</span>
+              <span key={i} className="tag bg-knowledge-tint text-knowledge">{s}</span>
             ))}
           </div>
         </div>
       )}
       {Array.isArray(data.improvement_areas) && data.improvement_areas.length > 0 && (
         <div>
-          <p className="text-xs uppercase tracking-widest text-amber-300/70 mb-2">Improvement Areas</p>
+          <p className="text-xs text-warning mb-2">Improvement Areas</p>
           <div className="flex flex-wrap gap-2">
             {data.improvement_areas.map((s: string, i: number) => (
-              <span key={i} className="badge badge-skills">{s}</span>
+              <span key={i} className="tag bg-skills-tint text-skills">{s}</span>
             ))}
           </div>
         </div>
       )}
       {Array.isArray(data.skills) && data.skills.length > 0 && (
         <div>
-          <p className="text-xs uppercase tracking-widest text-aurora/70 mb-2">Extracted Skills ({data.skills.length})</p>
+          <p className="text-xs text-positive mb-2">Extracted Skills ({data.skills.length})</p>
           <div className="flex flex-wrap gap-2">
             {data.skills.slice(0, 20).map((s: any, i: number) => (
-              <span key={i} className="badge badge-knowledge">{typeof s === 'string' ? s : (s?.name ?? JSON.stringify(s))}</span>
+              <span key={i} className="tag bg-knowledge-tint text-knowledge">{typeof s === 'string' ? s : (s?.name ?? JSON.stringify(s))}</span>
             ))}
-            {data.skills.length > 20 && <span className="text-xs text-white/40">+{data.skills.length - 20} more</span>}
+            {data.skills.length > 20 && <span className="text-xs text-ink-faint">+{data.skills.length - 20} more</span>}
           </div>
         </div>
       )}
       {data.score_breakdown && typeof data.score_breakdown === 'object' && (
         <div>
-          <p className="text-xs uppercase tracking-widest text-mist/70 mb-2">Score Breakdown</p>
+          <p className="text-xs text-brand mb-2">Score Breakdown</p>
           <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {Object.entries(data.score_breakdown).map(([k, v]: [string, any]) => (
-              <div key={k} className="glass-card p-3">
-                <p className="text-[10px] uppercase tracking-wider text-white/40">{k.replace(/_/g, ' ')}</p>
-                <p className="text-sm font-semibold text-white mt-1">{typeof v === 'number' ? v.toFixed(1) : (typeof v === 'string' ? v : JSON.stringify(v))}</p>
+              <div key={k} className="panel p-3">
+                <p className="text-xs text-ink-faint">{k.replace(/_/g, ' ')}</p>
+                <p className="text-sm font-semibold text-ink mt-1">{typeof v === 'number' ? v.toFixed(1) : (typeof v === 'string' ? v : JSON.stringify(v))}</p>
               </div>
             ))}
           </div>
@@ -348,14 +347,14 @@ function ResultDataDisplay({ data }: { data: any }) {
       )}
       {data.kash_score && typeof data.kash_score === 'object' && (
         <div>
-          <p className="text-xs uppercase tracking-widest text-intelligence/70 mb-2">KASH Score</p>
+          <p className="text-xs text-brand mb-2">KASH Score</p>
           <div className="grid gap-2 sm:grid-cols-4">
             {(['knowledge_score', 'abilities_score', 'skills_score', 'overall_score'] as const).map((k) => {
               const v = data.kash_score[k];
               return v !== undefined && (
-                <div key={k} className="glass-card p-3 text-center">
-                  <p className="text-[10px] uppercase tracking-wider text-white/40">{k.replace(/_/g, ' ')}</p>
-                  <p className="text-xl font-bold text-white mt-1">{typeof v === 'number' ? Math.round(v) : (typeof v === 'string' ? v : JSON.stringify(v))}</p>
+                <div key={k} className="panel p-3 text-center">
+                  <p className="text-xs text-ink-faint">{k.replace(/_/g, ' ')}</p>
+                  <p className="text-xl font-bold text-ink mt-1">{typeof v === 'number' ? Math.round(v) : (typeof v === 'string' ? v : JSON.stringify(v))}</p>
                 </div>
               );
             })}
@@ -365,8 +364,8 @@ function ResultDataDisplay({ data }: { data: any }) {
 
       {/* Raw JSON */}
       <details className="mt-3">
-        <summary className="cursor-pointer text-xs text-white/40 hover:text-white/60 transition">Raw JSON response</summary>
-        <pre className="mt-2 max-h-80 overflow-auto rounded-xl bg-black/30 p-4 text-xs text-white/70 font-mono whitespace-pre-wrap">{jsonStr}</pre>
+        <summary className="cursor-pointer text-xs text-ink-faint hover:text-ink-faint transition">Raw JSON response</summary>
+        <pre className="mt-2 max-h-80 overflow-auto rounded-lg bg-sunken p-4 text-xs text-ink-soft font-mono whitespace-pre-wrap">{jsonStr}</pre>
       </details>
     </div>
   );
@@ -374,9 +373,9 @@ function ResultDataDisplay({ data }: { data: any }) {
 
 function MetricCard({ label, value, icon, color }: { label: string; value: string; icon: React.ReactNode; color: string }) {
   return (
-    <div className="glass-card p-3">
-      <div className={`flex items-center gap-1.5 ${color} mb-1`}>{icon}<span className="text-[10px] uppercase tracking-wider">{label}</span></div>
-      <p className="text-lg font-bold text-white">{value}</p>
+    <div className="panel p-3">
+      <div className={`flex items-center gap-1.5 ${color} mb-1`}>{icon}<span className="text-xs">{label}</span></div>
+      <p className="text-lg font-bold text-ink">{value}</p>
     </div>
   );
 }
@@ -386,7 +385,7 @@ function TestButton({ onClick, loading, disabled, label }: { onClick: () => void
     <button
       onClick={onClick}
       disabled={loading || disabled}
-      className="btn-gradient disabled:opacity-50"
+      className="btn-primary disabled:opacity-50"
     >
       {loading ? <Loader2 size={16} className="animate-spin" /> : <PlayCircle size={16} />}
       {loading ? 'Testing...' : label}
@@ -396,7 +395,7 @@ function TestButton({ onClick, loading, disabled, label }: { onClick: () => void
 
 function ModelStatusBadge({ trained, label }: { trained: boolean; label: string }) {
   return (
-    <span className={`badge ${trained ? 'bg-emerald-500/15 text-emerald-300' : 'bg-amber-500/15 text-amber-300'}`}>
+    <span className={`tag ${trained ? 'bg-positive-tint text-positive' : 'bg-warning-tint text-warning'}`}>
       {trained ? <CheckCircle2 size={12} /> : <AlertTriangle size={12} />}
       {label}
     </span>
@@ -450,62 +449,63 @@ Skills: Python, JavaScript, React, Docker, AWS, Git, SQL, TensorFlow, NLP`);
   const latestRun = history[history.length - 1] ?? null;
 
   return (
-    <div className="space-y-6 animate-fade-in">
+    <div className="space-y-6">
       {/* Model status */}
-      <div className="glass-card card-knowledge p-5 space-y-4">
+      <div className="panel p-5 space-y-4">
         <div className="flex items-center justify-between flex-wrap gap-3">
           <div>
             <div className="flex items-center gap-2">
               <FileText className="text-knowledge" size={20} />
-              <h2 className="text-xl font-bold text-white">Knowledge Model</h2>
+              <h2 className="text-xl font-bold text-ink">Knowledge Model</h2>
             </div>
-            <p className="text-sm text-white/60 mt-1">{MODEL_CONFIG.knowledge.description}</p>
+            <p className="text-sm text-ink-faint mt-1">{MODEL_CONFIG.knowledge.description}</p>
           </div>
           <ModelStatusBadge trained={isTrained} label={isTrained ? 'Trained & Ready' : 'Needs Training'} />
         </div>
 
         <div className="grid gap-3 sm:grid-cols-4">
-          <div className="glass-card p-3">
-            <p className="text-[10px] uppercase tracking-wider text-white/40">Status</p>
-            <p className="text-sm font-semibold text-white mt-1">{isTrained ? 'Ready' : 'Not trained'}</p>
+          <div className="panel p-3">
+            <p className="text-xs text-ink-faint">Status</p>
+            <p className="text-sm font-semibold text-ink mt-1">{isTrained ? 'Ready' : 'Not trained'}</p>
           </div>
-          <div className="glass-card p-3">
-            <p className="text-[10px] uppercase tracking-wider text-white/40">Features</p>
-            <p className="text-sm font-semibold text-white mt-1">{status?.n_features ?? '—'}</p>
+          <div className="panel p-3">
+            <p className="text-xs text-ink-faint">Features</p>
+            <p className="text-sm font-semibold text-ink mt-1">{status?.n_features ?? '—'}</p>
           </div>
-          <div className="glass-card p-3">
-            <p className="text-[10px] uppercase tracking-wider text-white/40">CV Accuracy</p>
-            <p className="text-sm font-semibold text-emerald-300 mt-1">
+          <div className="panel p-3">
+            <p className="text-xs text-ink-faint">CV Accuracy</p>
+            <p className="text-sm font-semibold text-positive mt-1">
               {status?.training_report?.cv_accuracy != null
                 ? `${(status.training_report.cv_accuracy * 100).toFixed(1)}%`
                 : '—'}
             </p>
           </div>
-          <div className="glass-card p-3">
-            <p className="text-[10px] uppercase tracking-wider text-white/40">Algorithm</p>
-            <p className="text-sm font-semibold text-white mt-1">{status?.training_report?.best_algorithm ?? '—'}</p>
+          <div className="panel p-3">
+            <p className="text-xs text-ink-faint">Algorithm</p>
+            <p className="text-sm font-semibold text-ink mt-1">{status?.training_report?.best_algorithm ?? '—'}</p>
           </div>
         </div>
 
         {latestRun && (
-          <div className="rounded-xl bg-white/5 border border-white/10 p-3 text-xs text-white/60">
-            <span className="text-white/40">Latest training:</span>{' '}
+          <div className="rounded-lg bg-sunken border border-line p-3 text-xs text-ink-faint">
+            <span className="text-ink-faint">Latest training:</span>{' '}
             {new Date(latestRun.trained_at).toLocaleString('fr-FR')} —{' '}
-            <span className="text-emerald-300">Train {(latestRun.train_accuracy * 100).toFixed(1)}%</span> /{' '}
-            <span className="text-aurora">CV {(latestRun.cv_accuracy * 100).toFixed(1)}%</span> —{' '}
+            <span className="text-positive">Train {(latestRun.train_accuracy * 100).toFixed(1)}%</span> /{' '}
+            <span className="text-positive">CV {(latestRun.cv_accuracy * 100).toFixed(1)}%</span> —{' '}
             {latestRun.best_algorithm} — SMOTE {latestRun.smote_applied ? 'On' : 'Off'}
           </div>
         )}
       </div>
 
       {/* Test input */}
-      <div className="glass-card p-5 space-y-4">
-        <p className="text-sm font-semibold text-white">Test: Analyze CV text</p>
+      <div className="panel p-5 space-y-4">
+        <p className="text-sm font-semibold text-ink">Test: Analyze CV text</p>
         <textarea
           value={cvText}
           onChange={(e) => setCvText(e.target.value)}
-          className="w-full min-h-[200px] rounded-xl border border-white/15 bg-black/20 p-4 text-sm text-white/90 font-mono"
+          className="field w-full min-h-[200px] font-mono"
           placeholder="Paste CV text here..."
+        aria-label="Texte du CV"
         />
         <TestButton onClick={runTest} loading={loading} label="Run CV Analysis" />
       </div>
@@ -613,39 +613,39 @@ function AttitudeQuizTester() {
   }, [sessionInfo]);
 
   return (
-    <div className="space-y-6 animate-fade-in">
+    <div className="space-y-6">
       {/* Model status */}
-      <div className="glass-card card-abilities p-5 space-y-4">
+      <div className="panel p-5 space-y-4">
         <div className="flex items-center justify-between flex-wrap gap-3">
           <div>
             <div className="flex items-center gap-2">
               <Brain className="text-abilities" size={20} />
-              <h2 className="text-xl font-bold text-white">Attitude Model</h2>
+              <h2 className="text-xl font-bold text-ink">Attitude Model</h2>
             </div>
-            <p className="text-sm text-white/60 mt-1">{MODEL_CONFIG.abilities.description}</p>
+            <p className="text-sm text-ink-faint mt-1">{MODEL_CONFIG.abilities.description}</p>
           </div>
           <ModelStatusBadge trained={true} label="Always Ready (rule-based IRT)" />
         </div>
       </div>
 
       {/* Config + start */}
-      <div className="glass-card p-5 space-y-4">
-        <p className="text-sm font-semibold text-white">Test: Start adaptive quiz</p>
+      <div className="panel p-5 space-y-4">
+        <p className="text-sm font-semibold text-ink">Test: Start adaptive quiz</p>
         <div className="grid gap-3 sm:grid-cols-2">
-          <label className="block text-xs text-white/70">
+          <label className="block text-xs text-ink-soft">
             Cognitive Domain
             <select value={domain} onChange={(e) => setDomain(e.target.value)}
-              className="mt-1 w-full rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-sm text-white">
+              className="field mt-1 w-full">
               <option value="memory">Memory</option>
               <option value="logic">Logic</option>
               <option value="attention">Attention</option>
               <option value="spatial">Spatial</option>
             </select>
           </label>
-          <label className="block text-xs text-white/70">
+          <label className="block text-xs text-ink-soft">
             Number of Questions
             <select value={numQuestions} onChange={(e) => setNumQuestions(Number(e.target.value))}
-              className="mt-1 w-full rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-sm text-white">
+              className="field mt-1 w-full">
               <option value={3}>3</option>
               <option value={5}>5</option>
               <option value={10}>10</option>
@@ -659,25 +659,25 @@ function AttitudeQuizTester() {
 
       {/* Interactive quiz */}
       {currentQ && sessionInfo && (
-        <div className="glass-card card-abilities p-5 space-y-4 animate-fade-in">
+        <div className="panel p-5 space-y-4">
           <div className="flex items-center justify-between">
-            <p className="text-sm font-semibold text-white">Question {questionNum} / {sessionInfo.total_questions}</p>
-            <span className="badge badge-abilities">Adaptive</span>
+            <p className="text-sm font-semibold text-ink">Question {questionNum} / {sessionInfo.total_questions}</p>
+            <span className="tag bg-abilities-tint text-abilities">Adaptive</span>
           </div>
-          <p className="text-sm text-white/90 font-medium">{currentQ.question_text}</p>
+          <p className="text-sm text-ink font-medium">{currentQ.question_text}</p>
           <div className="space-y-2">
             {currentQ.options?.map((opt: string) => (
               <button
                 key={opt}
                 onClick={() => submitAnswer(currentQ.id, opt)}
                 disabled={loading}
-                className="block w-full text-left rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white/80 hover:bg-abilities/10 hover:border-abilities/30 transition disabled:opacity-50"
+                className="block w-full text-left rounded-lg border border-line bg-sunken px-4 py-3 text-sm text-ink-soft hover:bg-abilities-tint hover:border-abilities/30 transition disabled:opacity-50"
               >
                 {opt}
               </button>
             ))}
           </div>
-          {loading && <p className="text-xs text-white/50 flex items-center gap-2"><Loader2 size={14} className="animate-spin" /> Submitting...</p>}
+          {loading && <p className="text-xs text-ink-faint flex items-center gap-2"><Loader2 size={14} className="animate-spin" /> Submitting...</p>}
         </div>
       )}
 
@@ -784,34 +784,34 @@ function HabitsTester() {
   };
 
   return (
-    <div className="space-y-6 animate-fade-in">
+    <div className="space-y-6">
       {/* Model status */}
-      <div className="glass-card card-habits p-5 space-y-4">
+      <div className="panel p-5 space-y-4">
         <div className="flex items-center justify-between flex-wrap gap-3">
           <div>
             <div className="flex items-center gap-2">
               <Video className="text-habits" size={20} />
-              <h2 className="text-xl font-bold text-white">Habits Model</h2>
+              <h2 className="text-xl font-bold text-ink">Habits Model</h2>
             </div>
-            <p className="text-sm text-white/60 mt-1">{MODEL_CONFIG.habits.description}</p>
+            <p className="text-sm text-ink-faint mt-1">{MODEL_CONFIG.habits.description}</p>
           </div>
           <ModelStatusBadge trained={true} label="Ready (spaCy NLP)" />
         </div>
       </div>
 
       {/* Camera section */}
-      <div className="glass-card p-5 space-y-4">
+      <div className="panel p-5 space-y-4">
         <div className="flex items-center justify-between">
-          <p className="text-sm font-semibold text-white flex items-center gap-2">
+          <p className="text-sm font-semibold text-ink flex items-center gap-2">
             <Camera size={16} className="text-habits" /> Webcam Capture
           </p>
           <div className="flex items-center gap-2">
             {!cameraOn ? (
-              <button onClick={startCamera} className="btn-ghost text-xs">
+              <button onClick={startCamera} className="btn-secondary text-xs">
                 <Camera size={14} /> Start Camera
               </button>
             ) : (
-              <button onClick={stopCamera} className="btn-ghost text-xs text-rose-300">
+              <button onClick={stopCamera} className="btn-secondary text-xs text-danger">
                 <CameraOff size={14} /> Stop Camera
               </button>
             )}
@@ -819,14 +819,14 @@ function HabitsTester() {
         </div>
 
         {cameraError && (
-          <div className="rounded-xl bg-rose-500/10 border border-rose-400/20 px-4 py-3 text-sm text-rose-200">
+          <div className="rounded-lg bg-danger-tint border border-danger/30 px-4 py-3 text-sm text-danger">
             {cameraError}
           </div>
         )}
 
         <div className="flex items-start gap-4 flex-wrap">
           {/* Video preview */}
-          <div className="relative rounded-xl overflow-hidden border border-white/15 bg-black/40" style={{ width: 320, height: 240 }}>
+          <div className="relative rounded-lg overflow-hidden border border-line bg-sunken" style={{ width: 320, height: 240 }}>
             {cameraOn ? (
               <video
                 ref={(el) => { if (el && el !== videoEl) { setVideoEl(el); el.srcObject = stream; el.play().catch(() => {}); } }}
@@ -836,7 +836,7 @@ function HabitsTester() {
                 className="w-full h-full object-cover"
               />
             ) : (
-              <div className="flex items-center justify-center w-full h-full text-white/30">
+              <div className="flex items-center justify-center w-full h-full text-ink-faint">
                 <div className="text-center">
                   <VideoOff size={32} className="mx-auto mb-2" />
                   <p className="text-xs">Camera off</p>
@@ -848,9 +848,9 @@ function HabitsTester() {
           {/* Captured frames */}
           <div className="flex-1 min-w-[200px] space-y-2">
             <div className="flex items-center justify-between">
-              <p className="text-xs text-white/50">Captured frames: {capturedFrames.length}</p>
+              <p className="text-xs text-ink-faint">Captured frames: {capturedFrames.length}</p>
               {capturedFrames.length > 0 && (
-                <button onClick={clearFrames} className="text-xs text-rose-300 hover:text-rose-200">Clear</button>
+                <button onClick={clearFrames} className="text-xs text-danger hover:text-danger">Clear</button>
               )}
             </div>
             <div className="flex flex-wrap gap-2">
@@ -859,12 +859,12 @@ function HabitsTester() {
                   key={i}
                   src={`data:image/jpeg;base64,${frame}`}
                   alt={`Frame ${i + 1}`}
-                  className="w-20 h-16 object-cover rounded-lg border border-white/15"
+                  className="w-20 h-16 object-cover rounded-lg border border-line"
                 />
               ))}
             </div>
             {cameraOn && (
-              <button onClick={captureFrame} className="btn-ghost text-xs">
+              <button onClick={captureFrame} className="btn-secondary text-xs">
                 <Camera size={14} /> Capture Frame
               </button>
             )}
@@ -873,15 +873,15 @@ function HabitsTester() {
       </div>
 
       {/* Test input */}
-      <div className="glass-card p-5 space-y-4">
-        <p className="text-sm font-semibold text-white">Test: Analyze interview answers</p>
+      <div className="panel p-5 space-y-4">
+        <p className="text-sm font-semibold text-ink">Test: Analyze interview answers</p>
         {answers.map((a, idx) => (
           <div key={idx} className="space-y-2">
-            <p className="text-xs text-white/50 uppercase tracking-wider">Q{idx + 1}: {a.question_text}</p>
-            <textarea
+            <p className="text-xs text-ink-faint">Q{idx + 1}: {a.question_text}</p>
+            <textarea aria-label={`Réponse ${idx + 1}`}
               value={a.answer_text}
               onChange={(e) => updateAnswer(idx, e.target.value)}
-              className="w-full min-h-[80px] rounded-xl border border-white/15 bg-black/20 p-3 text-sm text-white/90"
+              className="field w-full min-h-[80px]"
               rows={3}
             />
           </div>
@@ -919,7 +919,7 @@ function SkillsTester() {
     const token = getStoredToken();
     fetch(`${API_BASE}/skills/coding-challenges`, { headers: { Authorization: `Bearer ${token}` } })
       .then(r => r.json())
-      .then(d => { setChallenges(d); const first = d.find((c: any) => c.id === 'balanced-brackets-v1') ?? d[0]; if (first) setChallengeId(first.id); })
+      .then(d => { if (!Array.isArray(d)) return; setChallenges(d); const first = d.find((c: any) => c.id === 'balanced-brackets-v1') ?? d[0]; if (first) setChallengeId(first.id); })
       .catch(() => {});
   }, []);
 
@@ -951,36 +951,36 @@ function SkillsTester() {
   const selectedChallenge = challenges.find(c => c.id === challengeId);
 
   return (
-    <div className="space-y-6 animate-fade-in">
+    <div className="space-y-6">
       {/* Model status */}
-      <div className="glass-card card-skills p-5 space-y-4">
+      <div className="panel p-5 space-y-4">
         <div className="flex items-center justify-between flex-wrap gap-3">
           <div>
             <div className="flex items-center gap-2">
               <Code className="text-skills" size={20} />
-              <h2 className="text-xl font-bold text-white">Skills Model</h2>
+              <h2 className="text-xl font-bold text-ink">Skills Model</h2>
             </div>
-            <p className="text-sm text-white/60 mt-1">{MODEL_CONFIG.skills.description}</p>
+            <p className="text-sm text-ink-faint mt-1">{MODEL_CONFIG.skills.description}</p>
           </div>
           <ModelStatusBadge trained={true} label="Ready (sandbox executor)" />
         </div>
       </div>
 
       {/* Test input */}
-      <div className="glass-card p-5 space-y-4">
-        <p className="text-sm font-semibold text-white">Test: Submit coding challenge</p>
+      <div className="panel p-5 space-y-4">
+        <p className="text-sm font-semibold text-ink">Test: Submit coding challenge</p>
         <div className="grid gap-3 sm:grid-cols-2">
-          <label className="block text-xs text-white/70">
+          <label className="block text-xs text-ink-soft">
             Challenge
             <select value={challengeId} onChange={(e) => setChallengeId(e.target.value)}
-              className="mt-1 w-full rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-sm text-white">
+              className="field mt-1 w-full">
               {challenges.map(c => <option key={c.id} value={c.id}>{c.title}</option>)}
             </select>
           </label>
-          <label className="block text-xs text-white/70">
+          <label className="block text-xs text-ink-soft">
             Language
             <select value={language} onChange={(e) => setLanguage(e.target.value)}
-              className="mt-1 w-full rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-sm text-white">
+              className="field mt-1 w-full">
               <option value="python">Python</option>
               <option value="cpp">C++</option>
               <option value="javascript">JavaScript</option>
@@ -990,18 +990,18 @@ function SkillsTester() {
         </div>
 
         {selectedChallenge && (
-          <div className="rounded-xl border border-white/10 bg-black/20 p-3">
-            <p className="text-[10px] uppercase tracking-widest text-white/40 mb-1">Statement</p>
-            <pre className="text-xs text-white/70 whitespace-pre-wrap">{selectedChallenge.statement}</pre>
+          <div className="rounded-lg border border-line bg-sunken p-3">
+            <p className="text-xs text-ink-faint mb-1">Statement</p>
+            <pre className="text-xs text-ink-soft whitespace-pre-wrap">{selectedChallenge.statement}</pre>
           </div>
         )}
 
-        <label className="block text-xs text-white/70">
+        <label className="block text-xs text-ink-soft">
           Code
           <textarea
             value={code}
             onChange={(e) => setCode(e.target.value)}
-            className="mt-1 w-full min-h-[260px] rounded-xl border border-white/15 bg-black/30 p-3 font-mono text-xs text-white/80"
+            className="field mt-1 w-full min-h-[260px] font-mono"
             spellCheck={false}
           />
         </label>
@@ -1049,32 +1049,32 @@ function IntelligenceTester() {
   }, [industry]);
 
   return (
-    <div className="space-y-6 animate-fade-in">
+    <div className="space-y-6">
       {/* Model status */}
-      <div className="glass-card card-intelligence p-5 space-y-4">
+      <div className="panel p-5 space-y-4">
         <div className="flex items-center justify-between flex-wrap gap-3">
           <div>
             <div className="flex items-center gap-2">
-              <Trophy className="text-intelligence" size={20} />
-              <h2 className="text-xl font-bold text-white">Intelligence Model</h2>
+              <Trophy className="text-brand" size={20} />
+              <h2 className="text-xl font-bold text-ink">Intelligence Model</h2>
             </div>
-            <p className="text-sm text-white/60 mt-1">{MODEL_CONFIG.intelligence.description}</p>
+            <p className="text-sm text-ink-faint mt-1">{MODEL_CONFIG.intelligence.description}</p>
           </div>
           <ModelStatusBadge trained={true} label="Ready (KASH Scorer + SHAP)" />
         </div>
       </div>
 
       {/* Test input */}
-      <div className="glass-card p-5 space-y-4">
-        <p className="text-sm font-semibold text-white">Test: Generate intelligence assessment</p>
-        <div className="rounded-xl bg-intelligence/10 border border-intelligence/20 p-3 text-xs text-white/60">
+      <div className="panel p-5 space-y-4">
+        <p className="text-sm font-semibold text-ink">Test: Generate intelligence assessment</p>
+        <div className="rounded-lg bg-brand-tint border border-brand/30 p-3 text-xs text-ink-faint">
           This requires that the current user has at least one assessment in each KASH domain (Knowledge, Attitude, Skills, Habits).
           The model aggregates all scores and produces the final KASH composite with SHAP explanations.
         </div>
-        <label className="block text-xs text-white/70">
+        <label className="block text-xs text-ink-soft">
           Industry
           <select value={industry} onChange={(e) => setIndustry(e.target.value)}
-            className="mt-1 w-full rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-sm text-white">
+            className="field mt-1 w-full">
             <option value="technology">Technology</option>
             <option value="finance">Finance</option>
             <option value="healthcare">Healthcare</option>
@@ -1106,6 +1106,7 @@ function AttitudeTester() {
     fetch(`${API_BASE}/attitude/questions`)
       .then(r => r.json())
       .then(data => {
+        if (!Array.isArray(data)) return;
         setQuestions(data);
         const init: Record<string, string> = {};
         data.forEach((q: any) => { init[q.id] = ''; });
@@ -1182,54 +1183,54 @@ function AttitudeTester() {
   }, [questions, answers, capturedFrames]);
 
   return (
-    <div className="space-y-6 animate-fade-in">
-      <div className="glass-card card-abilities p-5 space-y-4">
+    <div className="space-y-6">
+      <div className="panel p-5 space-y-4">
         <div className="flex items-center justify-between flex-wrap gap-3">
           <div>
             <div className="flex items-center gap-2">
               <Heart className="text-abilities" size={20} />
-              <h2 className="text-xl font-bold text-white">Attitude Model (A)</h2>
+              <h2 className="text-xl font-bold text-ink">Attitude Model (A)</h2>
             </div>
-            <p className="text-sm text-white/60 mt-1">{MODEL_CONFIG.attitude.description}</p>
+            <p className="text-sm text-ink-faint mt-1">{MODEL_CONFIG.attitude.description}</p>
           </div>
           <ModelStatusBadge trained={true} label="Ready (Behavioral + NLP)" />
         </div>
       </div>
 
-      <div className="glass-card p-5 space-y-4">
-        <p className="text-sm font-semibold text-white">Entretien comportemental — répondez aux questions</p>
+      <div className="panel p-5 space-y-4">
+        <p className="text-sm font-semibold text-ink">Entretien comportemental — répondez aux questions</p>
         {questions.map((q, idx) => (
           <div key={q.id} className="space-y-2">
-            <p className="text-xs text-white/50 uppercase tracking-wider">Q{idx + 1} [{q.category}]: {q.text}</p>
+            <p className="text-xs text-ink-faint">Q{idx + 1} [{q.category}]: {q.text}</p>
             <textarea
               value={answers[q.id] || ''}
               onChange={(e) => setAnswers(prev => ({ ...prev, [q.id]: e.target.value }))}
-              className="w-full min-h-[80px] rounded-xl border border-white/15 bg-black/20 p-3 text-sm text-white/90"
+              className="field w-full min-h-[80px]"
               rows={3}
               placeholder="Tapez votre réponse..."
             />
           </div>
         ))}
 
-        <div className="border-t border-white/10 pt-4 space-y-3">
-          <p className="text-sm font-semibold text-white">Webcam (optionnel — capture des frames pour analyse faciale)</p>
+        <div className="border-t border-line pt-4 space-y-3">
+          <p className="text-sm font-semibold text-ink">Webcam (optionnel — capture des frames pour analyse faciale)</p>
           <div className="flex items-center gap-3 flex-wrap">
             {!cameraOn ? (
-              <button onClick={startCamera} className="flex items-center gap-2 rounded-lg bg-abilities/20 px-3 py-2 text-sm text-abilities hover:bg-abilities/30">
+              <button onClick={startCamera} className="flex items-center gap-2 rounded-lg bg-abilities-tint px-3 py-2 text-sm text-abilities hover:bg-abilities-tint">
                 <Camera size={16} /> Activer caméra
               </button>
             ) : (
-              <button onClick={stopCamera} className="flex items-center gap-2 rounded-lg bg-red-500/20 px-3 py-2 text-sm text-red-400 hover:bg-red-500/30">
+              <button onClick={stopCamera} className="flex items-center gap-2 rounded-lg bg-danger-tint px-3 py-2 text-sm text-danger hover:bg-danger-tint">
                 <CameraOff size={16} /> Arrêter caméra
               </button>
             )}
             {cameraOn && (
-              <button onClick={captureFrame} className="flex items-center gap-2 rounded-lg bg-white/10 px-3 py-2 text-sm text-white hover:bg-white/20">
+              <button onClick={captureFrame} className="flex items-center gap-2 rounded-lg bg-sunken px-3 py-2 text-sm text-ink hover:bg-line/60">
                 <Video size={16} /> Capturer frame
               </button>
             )}
             {capturedFrames.length > 0 && (
-              <button onClick={clearFrames} className="flex items-center gap-2 rounded-lg bg-white/10 px-3 py-2 text-sm text-white/60 hover:bg-white/20">
+              <button onClick={clearFrames} className="flex items-center gap-2 rounded-lg bg-sunken px-3 py-2 text-sm text-ink-faint hover:bg-line/60">
                 Clear ({capturedFrames.length})
               </button>
             )}
@@ -1239,12 +1240,12 @@ function AttitudeTester() {
             autoPlay
             playsInline
             muted
-            className={`w-full max-w-xs rounded-xl border border-white/15 ${cameraOn ? '' : 'hidden'}`}
+            className={`w-full max-w-xs rounded-lg border border-line ${cameraOn ? '' : 'hidden'}`}
           />
           {capturedFrames.length > 0 && (
             <div className="flex gap-2 flex-wrap">
               {capturedFrames.map((f, i) => (
-                <img key={i} src={f} alt={`Frame ${i}`} className="w-20 h-16 rounded-lg border border-white/15 object-cover" />
+                <img key={i} src={f} alt={`Frame ${i}`} className="w-20 h-16 rounded-lg border border-line object-cover" />
               ))}
             </div>
           )}
@@ -1270,6 +1271,7 @@ function PsychometricTester() {
     fetch(`${API_BASE}/habits/psychometric/questions`)
       .then(r => r.json())
       .then(data => {
+        if (!Array.isArray(data)) return;
         setQuestions(data);
         const init: Record<string, number> = {};
         data.forEach((q: any) => { init[q.id] = 3; });
@@ -1308,38 +1310,38 @@ function PsychometricTester() {
   const scaleLabels = ['Pas du tout d\'accord', 'Pas d\'accord', 'Neutre', 'D\'accord', 'Tout à fait d\'accord'];
 
   return (
-    <div className="space-y-6 animate-fade-in">
-      <div className="glass-card card-habits p-5 space-y-4">
+    <div className="space-y-6">
+      <div className="panel p-5 space-y-4">
         <div className="flex items-center justify-between flex-wrap gap-3">
           <div>
             <div className="flex items-center gap-2">
               <ClipboardList className="text-habits" size={20} />
-              <h2 className="text-xl font-bold text-white">Habits — Psychometric Questionnaire</h2>
+              <h2 className="text-xl font-bold text-ink">Habits — Psychometric Questionnaire</h2>
             </div>
-            <p className="text-sm text-white/60 mt-1">{MODEL_CONFIG.psychometric.description}</p>
+            <p className="text-sm text-ink-faint mt-1">{MODEL_CONFIG.psychometric.description}</p>
           </div>
           <ModelStatusBadge trained={true} label="Validated (Big Five + Grit)" />
         </div>
       </div>
 
-      <div className="glass-card p-5 space-y-4">
-        <p className="text-sm font-semibold text-white">Questionnaire psychométrique — 20 questions</p>
+      <div className="panel p-5 space-y-4">
+        <p className="text-sm font-semibold text-ink">Questionnaire psychométrique — 20 questions</p>
         {questions.map((q, idx) => (
           <div key={q.id} className="space-y-2">
-            <p className="text-sm text-white/80">
-              <span className="text-white/40 text-xs mr-2">Q{idx + 1}</span>
+            <p className="text-sm text-ink-soft">
+              <span className="text-ink-faint text-xs mr-2">Q{idx + 1}</span>
               {q.text}
-              <span className="ml-2 text-xs text-white/30">[{q.dimension}]</span>
+              <span className="ml-2 text-xs text-ink-faint">[{q.dimension}]</span>
             </p>
             <div className="flex gap-1">
               {[1, 2, 3, 4, 5].map(val => (
                 <button
                   key={val}
                   onClick={() => setResponses(prev => ({ ...prev, [q.id]: val }))}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-medium transition ${
+                  className={`px-3 min-h-[44px] rounded-lg text-xs font-medium transition ${
                     responses[q.id] === val
-                      ? 'bg-habits/30 text-habits border border-habits/40'
-                      : 'bg-white/5 text-white/50 hover:bg-white/10 border border-white/10'
+                      ? 'bg-habits-tint text-habits border border-habits/30'
+                      : 'bg-sunken text-ink-faint hover:bg-line/60 border border-line'
                   }`}
                   title={scaleLabels[val - 1]}
                 >
@@ -1378,7 +1380,7 @@ function PracticalTester() {
       : `${API_BASE}/skills/practical/challenges`;
     fetch(url)
       .then(r => r.json())
-      .then(data => setChallenges(data))
+      .then(data => setChallenges(Array.isArray(data) ? data : []))
       .catch(() => setChallenges([]));
   }, [domainFilter]);
 
@@ -1473,62 +1475,62 @@ function PracticalTester() {
   const domains = ['', 'electrical', 'mechanical', 'quality', 'logistics', 'management'];
 
   return (
-    <div className="space-y-6 animate-fade-in">
-      <div className="glass-card card-skills p-5 space-y-4">
+    <div className="space-y-6">
+      <div className="panel p-5 space-y-4">
         <div className="flex items-center justify-between flex-wrap gap-3">
           <div>
             <div className="flex items-center gap-2">
               <Wrench className="text-skills" size={20} />
-              <h2 className="text-xl font-bold text-white">Skills — Practical Challenges</h2>
+              <h2 className="text-xl font-bold text-ink">Skills — Practical Challenges</h2>
             </div>
-            <p className="text-sm text-white/60 mt-1">{MODEL_CONFIG.practical.description}</p>
+            <p className="text-sm text-ink-faint mt-1">{MODEL_CONFIG.practical.description}</p>
           </div>
           <ModelStatusBadge trained={true} label="Domain-Adaptive" />
         </div>
       </div>
 
       {/* CV → Domain detection → Recommended challenges */}
-      <div className="glass-card p-5 space-y-4">
+      <div className="panel p-5 space-y-4">
         <div className="flex items-center gap-2">
           <FileText className="text-skills" size={18} />
-          <p className="text-sm font-semibold text-white">Détection de domaine depuis CV</p>
+          <p className="text-sm font-semibold text-ink">Détection de domaine depuis CV</p>
         </div>
 
         {/* PDF Upload */}
-        <div className="rounded-xl border border-skills/20 bg-skills/5 p-4 space-y-3">
+        <div className="rounded-lg border border-skills/30 bg-skills-tint p-4 space-y-3">
           <p className="text-xs font-medium text-skills">Upload PDF / DOCX / TXT</p>
           <div className="flex items-center gap-3">
             <input
               type="file"
               accept=".pdf,.docx,.txt"
               onChange={(e) => setCvFile(e.target.files?.[0] ?? null)}
-              className="text-xs text-white/70 file:mr-3 file:rounded-lg file:border-0 file:bg-skills/20 file:px-4 file:py-2 file:text-skills hover:file:bg-skills/30"
+              className="text-xs text-ink-soft file:mr-3 file:rounded-lg file:border-0 file:bg-skills-tint file:px-4 file:py-2 file:text-skills hover:file:bg-skills-tint"
             />
             <button
               onClick={analyzePDF}
               disabled={!cvFile || pdfLoading}
-              className="px-4 py-2 rounded-xl text-sm font-medium bg-skills/20 text-skills border border-skills/40 hover:bg-skills/30 transition disabled:opacity-40 disabled:cursor-not-allowed"
+              className="px-4 py-2 rounded-lg text-sm font-medium bg-skills-tint text-skills border border-skills/30 hover:bg-skills-tint transition disabled:opacity-40 disabled:cursor-not-allowed"
             >
               {pdfLoading ? <Loader2 className="animate-spin" size={16} /> : 'Uploader & Analyser'}
             </button>
           </div>
           {cvFile && (
-            <p className="text-xs text-white/40">Fichier sélectionné : {cvFile.name} ({Math.round(cvFile.size / 1024)} KB)</p>
+            <p className="text-xs text-ink-faint">Fichier sélectionné : {cvFile.name} ({Math.round(cvFile.size / 1024)} KB)</p>
           )}
         </div>
 
-        <div className="flex items-center gap-2 text-xs text-white/40">
-          <div className="h-px flex-1 bg-white/10" />
+        <div className="flex items-center gap-2 text-xs text-ink-faint">
+          <div className="h-px flex-1 bg-sunken" />
           OU
-          <div className="h-px flex-1 bg-white/10" />
+          <div className="h-px flex-1 bg-sunken" />
         </div>
 
         {/* Text paste */}
-        <p className="text-xs text-white/50">Collez le texte du CV — le système détectera la filière (ex: Génie Électrique) et proposera les exercices adaptés.</p>
+        <p className="text-xs text-ink-faint">Collez le texte du CV — le système détectera la filière (ex: Génie Électrique) et proposera les exercices adaptés.</p>
         <textarea
           value={cvText}
           onChange={(e) => setCvText(e.target.value)}
-          className="w-full min-h-[120px] rounded-xl border border-white/15 bg-black/20 p-3 text-sm text-white/90"
+          className="field w-full min-h-[120px]"
           rows={5}
           placeholder="Collez ici le texte du CV de l'étudiant..."
         />
@@ -1536,27 +1538,27 @@ function PracticalTester() {
           <button
             onClick={analyzeCV}
             disabled={cvLoading || cvText.trim().length < 50}
-            className="px-4 py-2 rounded-xl text-sm font-medium bg-skills/20 text-skills border border-skills/40 hover:bg-skills/30 transition disabled:opacity-40 disabled:cursor-not-allowed"
+            className="px-4 py-2 rounded-lg text-sm font-medium bg-skills-tint text-skills border border-skills/30 hover:bg-skills-tint transition disabled:opacity-40 disabled:cursor-not-allowed"
           >
             {cvLoading ? <Loader2 className="animate-spin" size={16} /> : 'Analyser le texte & Recommander'}
           </button>
           {cvText.trim().length > 0 && cvText.trim().length < 50 && (
-            <span className="text-xs text-white/40">Minimum 50 caractères</span>
+            <span className="text-xs text-ink-faint">Minimum 50 caractères</span>
           )}
         </div>
         {recommendation && (
-          <div className="rounded-xl bg-skills/10 border border-skills/20 p-4 space-y-3">
+          <div className="rounded-lg bg-skills-tint border border-skills/30 p-4 space-y-3">
             {recommendation.predicted_filiere && (
               <div className="space-y-1">
                 <p className="text-xs font-semibold text-skills">Filière détectée :</p>
-                <p className="text-sm text-white font-bold">{recommendation.predicted_filiere}</p>
+                <p className="text-sm text-ink font-bold">{recommendation.predicted_filiere}</p>
               </div>
             )}
             <div className="space-y-1">
               <p className="text-xs font-semibold text-skills">Domaines techniques détectés :</p>
               <div className="flex gap-2 flex-wrap">
                 {Object.entries(recommendation.detected_tech_domains || {}).map(([domain, hits]: any) => (
-                  <span key={domain} className="px-2 py-1 rounded-lg text-xs bg-skills/20 text-skills border border-skills/30">
+                  <span key={domain} className="px-2 py-1 rounded-lg text-xs bg-skills-tint text-skills border border-skills/30">
                     {domain}: {hits} hits
                   </span>
                 ))}
@@ -1567,17 +1569,17 @@ function PracticalTester() {
                 <p className="text-xs font-semibold text-skills">Skills extraits ({recommendation.detected_skills.length}) :</p>
                 <div className="flex gap-1.5 flex-wrap">
                   {recommendation.detected_skills.map((s: string) => (
-                    <span key={s} className="rounded-full bg-white/5 px-2 py-0.5 text-[10px] text-white/60">{s}</span>
+                    <span key={s} className="rounded-full bg-sunken px-2 py-0.5 text-xs text-ink-faint">{s}</span>
                   ))}
                 </div>
               </div>
             )}
-            <p className="text-xs text-white/50">{recommendation.recommended_challenges?.length} challenge(s) recommandé(s) pour ce profil</p>
+            <p className="text-xs text-ink-faint">{recommendation.recommended_challenges?.length} challenge(s) recommandé(s) pour ce profil</p>
           </div>
         )}
       </div>
 
-      <div className="glass-card p-5 space-y-4">
+      <div className="panel p-5 space-y-4">
         <div className="flex gap-2 flex-wrap">
           {domains.map(d => (
             <button
@@ -1585,8 +1587,8 @@ function PracticalTester() {
               onClick={() => { setDomainFilter(d); setRecommendation(null); }}
               className={`px-3 py-1.5 rounded-lg text-xs font-medium transition ${
                 domainFilter === d
-                  ? 'bg-skills/30 text-skills border border-skills/40'
-                  : 'bg-white/5 text-white/50 hover:bg-white/10 border border-white/10'
+                  ? 'bg-skills-tint text-skills border border-skills/30'
+                  : 'bg-sunken text-ink-faint hover:bg-line/60 border border-line'
               }`}
             >
               {d || 'Tous domaines'}
@@ -1600,10 +1602,10 @@ function PracticalTester() {
               <button
                 key={c.id}
                 onClick={() => selectChallenge(c.id)}
-                className="text-left rounded-xl border border-white/10 bg-white/5 p-4 hover:bg-white/10 transition"
+                className="text-left rounded-lg border border-line bg-sunken p-4 hover:bg-line/60 transition"
               >
-                <p className="text-sm font-semibold text-white">{c.title}</p>
-                <p className="text-xs text-white/40 mt-1">{c.domain} · {c.difficulty} · {c.estimated_time_minutes}min</p>
+                <p className="text-sm font-semibold text-ink">{c.title}</p>
+                <p className="text-xs text-ink-faint mt-1">{c.domain} · {c.difficulty} · {c.estimated_time_minutes}min</p>
               </button>
             ))}
           </div>
@@ -1613,25 +1615,25 @@ function PracticalTester() {
           <div className="space-y-4">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm font-semibold text-white">{selectedChallenge.title}</p>
-                <p className="text-xs text-white/40">{selectedChallenge.domain} · {selectedChallenge.difficulty}</p>
+                <p className="text-sm font-semibold text-ink">{selectedChallenge.title}</p>
+                <p className="text-xs text-ink-faint">{selectedChallenge.domain} · {selectedChallenge.difficulty}</p>
               </div>
-              <button onClick={() => setSelectedChallenge(null)} className="text-xs text-white/50 hover:text-white">
+              <button onClick={() => setSelectedChallenge(null)} className="text-xs text-ink-faint hover:text-ink">
                 ← Retour à la liste
               </button>
             </div>
-            <div className="rounded-xl border border-white/10 bg-black/20 p-4">
-              <p className="text-sm text-white/80 whitespace-pre-wrap">{selectedChallenge.statement}</p>
+            <div className="rounded-lg border border-line bg-sunken p-4">
+              <p className="text-sm text-ink-soft whitespace-pre-wrap">{selectedChallenge.statement}</p>
             </div>
             {selectedChallenge.test_cases?.map((tc: any, idx: number) => (
               <div key={tc.name} className="space-y-2">
-                <p className="text-xs text-white/50 uppercase tracking-wider">
+                <p className="text-xs text-ink-faint">
                   Q{idx + 1}: {tc.question}
                 </p>
                 <textarea
                   value={answers[tc.name] || ''}
                   onChange={(e) => setAnswers(prev => ({ ...prev, [tc.name]: e.target.value }))}
-                  className="w-full min-h-[80px] rounded-xl border border-white/15 bg-black/20 p-3 text-sm text-white/90"
+                  className="field w-full min-h-[80px]"
                   rows={3}
                   placeholder="Votre réponse..."
                 />
