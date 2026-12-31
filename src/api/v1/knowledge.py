@@ -314,19 +314,20 @@ async def get_knowledge_assessment(
                 detail="Knowledge assessment not found"
             )
         
-        # Convert to response format
+        # Convert to response format (same storage shape as upload-cv)
         result_data = assessment.result_data or {}
-        parsed_cv = result_data.get('parsed_cv', {})
-        skill_matches = result_data.get('skill_matches', [])
-        occupation_matches = result_data.get('occupation_matches', [])
+        parsed_cv = result_data.get('cv_analysis', result_data.get('parsed_cv', {}))
+        taxonomy_summary = result_data.get('taxonomy_summary', {})
+        skill_matches = result_data.get('skill_matches') or taxonomy_summary.get('skills', [])
+        occupation_matches = result_data.get('occupation_matches') or taxonomy_summary.get('occupations', [])
         knowledge_scores = result_data.get('knowledge_scores', {})
-        
+
         return CVAnalysisResponse(
             assessment_id=str(assessment.id),
             status=assessment.status,
             created_at=assessment.created_at,
             completed_at=assessment.completed_at,
-            
+
             contact_info=parsed_cv.get('contact_info', {}),
             experience=parsed_cv.get('experience', []),
             education=parsed_cv.get('education', []),
@@ -334,22 +335,22 @@ async def get_knowledge_assessment(
             projects=parsed_cv.get('projects', []),
             certifications=parsed_cv.get('certifications', []),
             languages=parsed_cv.get('languages', {}),
-            
+
             skill_matches=[{
-                'user_skill': match['user_skill'],
-                'esco_skill': match['esco_skill'],
-                'similarity_score': match['similarity_score'],
-                'match_type': match['match_type']
+                'user_skill': match.get('user_skill', match.get('name', '')),
+                'esco_skill': match.get('esco_skill', {'label': match.get('esco_label', ''), 'uri': match.get('esco_uri', '')}),
+                'similarity_score': match.get('similarity_score', match.get('esco_confidence', 0.0)),
+                'match_type': match.get('match_type', 'partial')
             } for match in skill_matches],
             occupation_matches=[{
-                'occupation': match['occupation'],
-                'match_score': match['match_score'],
-                'required_skills': match['required_skills'],
-                'missing_skills': match['missing_skills'],
-                'skill_coverage': match['skill_coverage']
+                'occupation': match.get('occupation', {'title': match.get('onet_title', match.get('title', '')), 'code': match.get('onet_code', '')}),
+                'match_score': match.get('match_score', match.get('confidence', 0.0)),
+                'required_skills': match.get('required_skills', []),
+                'missing_skills': match.get('missing_skills', []),
+                'skill_coverage': match.get('skill_coverage', 0.0)
             } for match in occupation_matches],
             knowledge_scores=knowledge_scores,
-            
+
             total_experience_years=parsed_cv.get('metrics', {}).get('total_experience_years', 0),
             skill_diversity=parsed_cv.get('metrics', {}).get('skill_diversity', 0),
             processing_time_ms=parsed_cv.get('metrics', {}).get('processing_time_ms', 0),

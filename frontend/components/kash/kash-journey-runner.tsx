@@ -341,13 +341,11 @@ export function KashJourneyRunner() {
     } catch {}
   }, []);
 
-  // Restore the Knowledge result produced during onboarding (CV already uploaded).
+  // Restore the Knowledge result — first from localStorage (just uploaded),
+  // then from the backend so a returning student continues where they left off.
   useEffect(() => {
     if (typeof window === 'undefined' || knowledgeDone) return;
-    try {
-      const raw = localStorage.getItem('kash_knowledge_result');
-      if (!raw) return;
-      const response = JSON.parse(raw);
+    const applyResult = (response: any) => {
       const ks = response.knowledge_scores ?? {};
       setKnowledgeAssessmentId(response.assessment_id ?? null);
       const score = ks.normalized_score ?? response.normalized_score ?? response.confidence_score ?? null;
@@ -360,9 +358,37 @@ export function KashJourneyRunner() {
       setKnowledgeTechDomains((ks.detected_tech_domains as Record<string, number>) ?? {});
       setKnowledgeDone(true);
       void loadPracticalChallenges(ks);
-    } catch {
-      // corrupted cache — let the student re-upload
-    }
+    };
+
+    const restore = async () => {
+      try {
+        const raw = localStorage.getItem('kash_knowledge_result');
+        if (raw) {
+          applyResult(JSON.parse(raw));
+          return;
+        }
+      } catch {
+        // corrupted cache — fall back to backend
+      }
+      try {
+        const token = localStorage.getItem('kash_token');
+        if (!token) return;
+        const headers = { Authorization: `Bearer ${token}` };
+        const listRes = await fetch(`${API_BASE_URL}/knowledge/assessments?limit=1`, { headers });
+        if (!listRes.ok) return;
+        const list = await listRes.json();
+        const latest = Array.isArray(list) ? list[0] : null;
+        if (!latest?.assessment_id) return;
+        const detailRes = await fetch(`${API_BASE_URL}/knowledge/assessments/${latest.assessment_id}`, { headers });
+        if (!detailRes.ok) return;
+        const detail = await detailRes.json();
+        applyResult(detail);
+        localStorage.setItem('kash_knowledge_result', JSON.stringify(detail));
+      } catch {
+        // no previous CV — student can upload one in step 1
+      }
+    };
+    void restore();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loadPracticalChallenges]);
 
