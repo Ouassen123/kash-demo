@@ -1,200 +1,123 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState, Suspense } from 'react';
-import dynamic from 'next/dynamic';
-import { fetchDashboardData } from '@/lib/api';
-import { buildDashboardViewModel } from '@/lib/dashboard';
-import type { DashboardViewModel } from '@/lib/types';
-import { OverallScoreHero } from '@/components/dashboard/overall-score-hero';
-import { DomainScoreCard } from '@/components/dashboard/domain-score-card';
-import { InsightsPanel } from '@/components/dashboard/insights-panel';
-import { RecommendationsPanel } from '@/components/dashboard/recommendations-panel';
+
 import { AssessmentActivityTimeline } from '@/components/dashboard/assessment-activity';
-import { SkillsHighlightsPanel } from '@/components/dashboard/skills-highlights';
+import { RecommendationsPanel } from '@/components/dashboard/recommendations-panel';
+import { StartHero } from '@/components/dashboard/start-hero';
+import { LoadError, PageSkeleton } from '@/components/ui/deep-dive';
+import { AttitudeIcon, HabitsIcon, KnowledgeIcon, SkillsIcon } from '@/components/ui/icons';
+import { KashFigure } from '@/components/ui/kash-figure';
+import { Meter } from '@/components/ui/meter';
+import { ScoreTrend } from '@/components/ui/score-trend';
+import { fetchDashboardData } from '@/lib/api';
+import { useAuth } from '@/lib/auth-context';
+import { buildDashboardViewModel } from '@/lib/dashboard';
+import { formatDate, label } from '@/lib/labels';
+import type { DomainScore } from '@/lib/types';
+import { useResource } from '@/lib/use-resource';
 
-const TrendChart = dynamic(
-  () => import('@/components/dashboard/trend-chart'),
-  { ssr: false, loading: () => <div className="glass-panel h-72 animate-pulse" /> }
-);
+const DOMAINS: Record<
+  DomainScore['key'],
+  { icon: typeof SkillsIcon; tone: 'knowledge' | 'abilities' | 'skills' | 'habits'; tile: string; href: string }
+> = {
+  knowledge: { icon: KnowledgeIcon, tone: 'knowledge', tile: 'bg-knowledge-tint text-knowledge', href: '/knowledge/deep-dive' },
+  abilities: { icon: AttitudeIcon, tone: 'abilities', tile: 'bg-abilities-tint text-abilities', href: '/abilities/deep-dive' },
+  skills: { icon: SkillsIcon, tone: 'skills', tile: 'bg-skills-tint text-skills', href: '/skills/deep-dive' },
+  habits: { icon: HabitsIcon, tone: 'habits', tile: 'bg-habits-tint text-habits', href: '/habits/deep-dive' },
+};
 
-function Skeleton() {
-  return (
-    <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-      {Array.from({ length: 4 }).map((_, i) => (
-        <div key={i} className="glass-panel p-5 animate-pulse">
-          <div className="h-4 bg-white/10 rounded w-24 mb-4" />
-          <div className="h-10 bg-white/10 rounded w-20" />
-        </div>
-      ))}
-    </div>
-  );
+function trendText(trend: number) {
+  if (Math.abs(trend) < 1) return 'Stable depuis le dernier bilan';
+  return `${trend > 0 ? '+' : '−'}${Math.abs(Math.round(trend))} points depuis le dernier bilan`;
 }
 
 export default function DashboardPage() {
-  const [viewModel, setViewModel] = useState<DashboardViewModel>(buildDashboardViewModel());
-  const [loading, setLoading] = useState(true);
+  const { user, loading: authLoading } = useAuth();
+  const { data, loading, retry } = useResource(fetchDashboardData);
 
-  useEffect(() => {
-    fetchDashboardData()
-      .then((data) => setViewModel(buildDashboardViewModel(data)))
-      .catch(() => {})
-      .finally(() => setLoading(false));
-  }, []);
+  if (loading || authLoading) return <PageSkeleton />;
+  if (!user) return <StartHero href="/login" />;
+  if (!data?.intelligenceProfile) return <LoadError onRetry={retry} />;
 
-  if (loading) return (
-    <main className="mx-auto flex max-w-6xl flex-col gap-8 px-4 py-10 lg:px-0">
-      <Skeleton />
-    </main>
-  );
+  const profile = data.intelligenceProfile;
+  if (!profile.total_assessments || !profile.current_kash_score) return <StartHero href="/kash/start" />;
+
+  const view = buildDashboardViewModel(data);
+  const score = profile.current_kash_score;
 
   return (
-    <main className="mx-auto flex max-w-6xl flex-col gap-8 px-4 py-10 lg:px-0">
-      <div className="relative flex items-center justify-between overflow-hidden rounded-2xl border border-indigo-400/30 bg-gradient-to-r from-indigo-500/20 via-violet-500/15 to-aurora/10 px-6 py-5 animate-fade-in">
-        <div className="absolute inset-0 opacity-40" style={{ background: 'radial-gradient(ellipse at left, rgba(91,129,255,0.3), transparent 60%)' }} />
-        <div className="relative z-10">
-          <p className="text-xs uppercase tracking-[0.3em] text-indigo-300/80">KASH Assessment</p>
-          <p className="text-xl font-bold text-white mt-1">Passer les 4 tests KASH</p>
-          <div className="flex items-center gap-2 mt-2 text-sm text-white/70">
-            <span className="badge badge-abilities">Attitude</span>
-            <span className="text-white/30">→</span>
-            <span className="badge badge-knowledge">Knowledge</span>
-            <span className="text-white/30">→</span>
-            <span className="badge badge-habits">Entretien</span>
-            <span className="text-white/30">→</span>
-            <span className="badge badge-skills">Skills</span>
-          </div>
-        </div>
-        <Link
-          href="/kash/start"
-          className="btn-gradient relative z-10"
-        >
-          Démarrer KASH
-          <span aria-hidden>→</span>
-        </Link>
-      </div>
-
-      <OverallScoreHero
-        overallScore={viewModel.overallScore}
-        confidence={viewModel.confidence}
-        careerStage={viewModel.careerStage}
-        stageTagline={viewModel.stageTagline}
-        lastUpdated={viewModel.lastUpdated}
-      />
-
-      <section className="grid gap-6 lg:grid-cols-[2fr_1fr]">
-        <TrendChart points={viewModel.trendPoints} />
-        <div className="space-y-4">
-          <Suspense fallback={<Skeleton />}>
-            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-1">
-              {viewModel.domainScores.map((domain) => (
-                <DomainScoreCard key={domain.key} domain={domain} />
-              ))}
+    <main>
+      <section className="bg-brand text-white">
+        <div className="mx-auto grid max-w-6xl items-center gap-8 px-4 py-10 sm:px-6 md:grid-cols-[1fr_auto] md:py-14">
+          <div>
+            <h1 className="font-display text-xl font-semibold">Ton score KASH</h1>
+            <p className="mt-3 flex items-baseline gap-3">
+              <span className="font-display text-8xl font-semibold leading-none tabular-nums">{Math.round(view.overallScore)}</span>
+              <span className="text-lg text-white/80">sur 100</span>
+            </p>
+            <p className="mt-5 max-w-md text-lg">{view.stageTagline}</p>
+            <p className="mt-2 text-sm text-white/80">
+              Niveau {label(view.careerStage).toLowerCase()}, fiabilité {Math.round(view.confidence * 100)} %, mis à jour le{' '}
+              {formatDate(view.lastUpdated)}
+            </p>
+            <div className="mt-7 flex flex-wrap gap-3">
+              <Link href="/intelligence/insights" className="btn-accent">
+                Comprendre mon score
+              </Link>
+              <Link href="/kash/start" className="btn border border-white/60 text-white hover:bg-white/10">
+                Refaire le bilan
+              </Link>
             </div>
-          </Suspense>
-          <RecommendationsPanel items={viewModel.recommendations} />
-        </div>
-
-        <div className="glass-panel flex flex-col gap-4 p-6 text-white/80">
-          <div>
-            <p className="text-sm uppercase tracking-[0.3em] text-mist/70">Intelligence Insights</p>
-            <p className="text-2xl font-semibold mt-1 text-white">Explainability & path planning</p>
-            <p className="text-sm text-white/70 mt-2 max-w-2xl">
-              Explore KASH trendlines, SHAP feature importance, career alignment, and recommendation history with links to
-              detailed assessments.
-            </p>
           </div>
-          <div>
-            <Link
-              href="/intelligence/insights"
-              className="inline-flex items-center gap-2 rounded-full bg-white text-midnight px-6 py-2 text-sm font-semibold hover:bg-mist transition"
-            >
-              View Intelligence Insights
-              <span aria-hidden>→</span>
-            </Link>
-          </div>
+          <KashFigure
+            scores={{ knowledge: score.knowledge, attitude: score.abilities, skills: score.skills, habits: score.habits ?? 0 }}
+            className="mx-auto w-56 sm:w-64 md:w-80"
+          />
         </div>
       </section>
 
-      <section className="grid gap-6 lg:grid-cols-2">
-        <InsightsPanel insights={viewModel.insights} />
-        <AssessmentActivityTimeline items={viewModel.assessmentActivity} />
-      </section>
+      <div className="page">
+        <section className="panel" aria-labelledby="dimensions">
+          <h2 id="dimensions" className="section-title px-5 pt-5 sm:px-6 sm:pt-6">
+            Tes quatre dimensions
+          </h2>
+          <ul className="mt-3 grid md:grid-cols-2">
+            {view.domainScores.map((domain) => {
+              const { icon: Icon, tone, tile, href } = DOMAINS[domain.key];
+              return (
+                <li key={domain.key} className="flex gap-4 border-t border-line p-5 sm:p-6 md:odd:border-r">
+                  <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-lg ${tile}`}>
+                    <Icon />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-baseline justify-between gap-3">
+                      <h3 className="font-semibold">{domain.label}</h3>
+                      <span className="figure text-2xl">{domain.score === null ? '—' : Math.round(domain.score)}</span>
+                    </div>
+                    <div className="mt-2">
+                      <Meter value={domain.score ?? 0} label={domain.label} tone={tone} />
+                    </div>
+                    <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 text-sm">
+                      <span className="text-ink-faint">{domain.score === null ? 'Pas encore évalué' : trendText(domain.trend)}</span>
+                      <Link href={href} className="link inline-flex min-h-[44px] items-center" aria-label={`Détail : ${domain.label}`}>
+                        Voir le détail
+                      </Link>
+                    </div>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
 
-      <SkillsHighlightsPanel
-        languages={viewModel.skillsHighlights.languages}
-        topSkills={viewModel.skillsHighlights.topSkills}
-      />
-
-      <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        <div className="glass-card card-abilities flex flex-col gap-4 p-6 text-white/80 animate-fade-in">
-          <div>
-            <span className="badge badge-abilities mb-3">Attitude</span>
-            <p className="text-xl font-bold text-white mt-2">Pass all 4 tests</p>
-            <p className="text-sm text-white/70 mt-2">
-              Complete Attitude, CV Knowledge upload, webcam interview questions, and Skills code upload before reviewing
-              your global result.
-            </p>
-          </div>
-          <div className="mt-auto">
-            <Link href="/kash/start" className="btn-ghost">
-              Start KASH Journey
-              <span aria-hidden>→</span>
-            </Link>
-          </div>
+        <div className="grid items-start gap-6 lg:grid-cols-[1.2fr_1fr] md:gap-8">
+          <ScoreTrend points={view.trendPoints} />
+          <RecommendationsPanel items={view.recommendations} />
         </div>
 
-        <div className="glass-card card-skills flex flex-col gap-4 p-6 text-white/80 animate-fade-in">
-          <div>
-            <span className="badge badge-skills mb-3">Skills</span>
-            <p className="text-xl font-bold text-white mt-2">Explore technical intelligence</p>
-            <p className="text-sm text-white/70 mt-2">
-              Inspect language distribution, proficiency clusters, project timelines, and personalized recommendations in a
-              dedicated workspace.
-            </p>
-          </div>
-          <div className="mt-auto">
-            <Link href="/skills/deep-dive" className="btn-ghost">
-              View Skills Deep Dive
-              <span aria-hidden>→</span>
-            </Link>
-          </div>
-        </div>
-
-        <div className="glass-card card-knowledge flex flex-col gap-4 p-6 text-white/80 animate-fade-in">
-          <div>
-            <span className="badge badge-knowledge mb-3">Knowledge</span>
-            <p className="text-xl font-bold text-white mt-2">Understand CV + taxonomy signals</p>
-            <p className="text-sm text-white/70 mt-2">
-              Review normalized CV attributes, ESCO skill mappings, career suggestions, and learning plans grounded in
-              occupation coverage.
-            </p>
-          </div>
-          <div className="mt-auto">
-            <Link href="/knowledge/deep-dive" className="btn-ghost">
-              View Knowledge Deep Dive
-              <span aria-hidden>→</span>
-            </Link>
-          </div>
-        </div>
-
-        <div className="glass-card card-habits flex flex-col gap-4 p-6 text-white/80 animate-fade-in">
-          <div>
-            <span className="badge badge-habits mb-3">Attitude</span>
-            <p className="text-xl font-bold text-white mt-2">Drill into adaptive assessments</p>
-            <p className="text-sm text-white/70 mt-2">
-              Inspect cognitive domain performance, improvement trends, personalized recommendations, and recent quiz
-              sessions.
-            </p>
-          </div>
-          <div className="mt-auto">
-            <Link href="/abilities/deep-dive" className="btn-ghost">
-              View Attitude Deep Dive
-              <span aria-hidden>→</span>
-            </Link>
-          </div>
-        </div>
-      </section>
+        <AssessmentActivityTimeline items={view.assessmentActivity} />
+      </div>
     </main>
   );
 }

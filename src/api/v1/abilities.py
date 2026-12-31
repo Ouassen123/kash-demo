@@ -154,12 +154,6 @@ async def get_abilities_assessments(
             input_data = assessment.input_data or {}
             result_data = assessment.result_data or {}
             
-            # Get abilities assessment details
-            abilities_assessment = db.query(UserAssessment).join(
-                # This would be a proper join with AbilitiesAssessment in a real implementation
-                # For now, we'll use the data from the main assessment
-            ).filter(UserAssessment.id == assessment.id).first()
-            
             summaries.append(AbilitiesAssessmentSummary(
                 assessment_id=str(assessment.id),
                 assessment_name=assessment.assessment_name,

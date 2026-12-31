@@ -1,8 +1,11 @@
 'use client';
 
-import { Camera, CircleDot, FileText, Mic, Square } from 'lucide-react';
+import { Camera, Mic, Square } from 'lucide-react';
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import type { ForwardedRef } from 'react';
+
+import { mediaConstraints, mediaErrorMessage } from '@/lib/media';
+import type { MediaChoice } from '@/lib/media';
 
 export interface WebcamAudioRecorderProps {
   onCaptureComplete: (audioBase64: string, videoFramesBase64: string[], transcript: string) => void;
@@ -12,11 +15,15 @@ export interface WebcamAudioRecorderProps {
   snapshotIntervalMs?: number;
   className?: string;
   title?: string;
+  /** Appareils choisis pendant l'essai caméra. */
+  devices?: MediaChoice;
 }
 
 export interface WebcamAudioRecorderHandle {
   stopRecording: () => void;
   resetTranscript: () => void;
+  /** Vrai tant qu'un enregistrement n'a pas encore été remis via `onCaptureComplete`. */
+  hasPendingCapture: () => boolean;
 }
 
 export type FaceTrackingStatus = 'searching' | 'detected' | 'moving' | 'missing' | 'unsupported';
@@ -29,7 +36,7 @@ type SpeechRecognitionLike = {
   continuous: boolean;
   interimResults: boolean;
   lang: string;
-  onresult: ((event: { results: ArrayLike<{ 0: { transcript: string }; isFinal: boolean }> }) => void) | null;
+  onresult: ((event: { resultIndex: number; results: ArrayLike<{ 0: { transcript: string }; isFinal: boolean }> }) => void) | null;
   onerror: ((event: { error?: string }) => void) | null;
   onend: (() => void) | null;
   start: () => void;
@@ -75,6 +82,7 @@ function WebcamAudioRecorderBase({
   onTranscriptChange,
   onRecordingStateChange,
   onFaceDetectionChange,
+  devices,
 }: WebcamAudioRecorderProps, ref: ForwardedRef<WebcamAudioRecorderHandle>) {
   const [isInitializing, setIsInitializing] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
@@ -101,6 +109,11 @@ function WebcamAudioRecorderBase({
   const elapsedTimerRef = useRef<number | null>(null);
   const snapshotTimerRef = useRef<number | null>(null);
   const emitResultRef = useRef(false);
+  // `recorder.onstop` est posé au démarrage : sans cette référence, il appellerait la version de l'époque.
+  const onCaptureCompleteRef = useRef(onCaptureComplete);
+  useEffect(() => {
+    onCaptureCompleteRef.current = onCaptureComplete;
+  }, [onCaptureComplete]);
 
   const formattedTime = useMemo(() => formatDuration(elapsedSeconds), [elapsedSeconds]);
 
@@ -230,10 +243,7 @@ function WebcamAudioRecorderBase({
     audioChunksRef.current = [];
     videoFramesRef.current = [];
     transcriptRef.current = '';
-    currentTranscriptRef.current = '';
     lastFaceCenterRef.current = null;
-    setLiveTranscript('');
-    onTranscriptChange?.('');
     setCapturedFrameCount(0);
     setElapsedSeconds(0);
     clearTimers();
@@ -251,8 +261,8 @@ function WebcamAudioRecorderBase({
     audioMimeTypeRef.current = '';
     const audioBlob = new Blob(chunks, { type: mimeType });
     const audioBase64 = await blobToBase64(audioBlob);
-    onCaptureComplete(audioBase64, frames, transcript);
-  }, [clearTimers, detachStream, onCaptureComplete, onTranscriptChange]);
+    onCaptureCompleteRef.current(audioBase64, frames, transcript);
+  }, [clearTimers, detachStream]);
 
   const stopRecording = useCallback(() => {
     if (!isRecording) return;
@@ -275,6 +285,11 @@ function WebcamAudioRecorderBase({
       try {
         if (!recognition) {
           recorder.stop();
+        } else {
+          // La reconnaissance vocale a pu déjà s'arrêter (réseau, accès refusé) : `onend` ne viendrait jamais.
+          window.setTimeout(() => {
+            if (recorder.state !== 'inactive') recorder.stop();
+          }, 1500);
         }
       } catch (err) {
         emitResultRef.current = false;
@@ -291,6 +306,7 @@ function WebcamAudioRecorderBase({
   useImperativeHandle(ref, () => ({
     stopRecording,
     resetTranscript,
+    hasPendingCapture: () => recorderRef.current !== null,
   }));
 
   const startRecording = useCallback(async () => {
@@ -308,7 +324,7 @@ function WebcamAudioRecorderBase({
         throw new Error('MediaRecorder n’est pas disponible dans ce navigateur.');
       }
 
-      const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+      const stream = await navigator.mediaDevices.getUserMedia(mediaConstraints(devices));
       streamRef.current = stream;
 
       const video = videoRef.current;
@@ -339,7 +355,6 @@ function WebcamAudioRecorderBase({
       speechRecognitionRef.current = recognition;
       recognitionStopRequestedRef.current = false;
       transcriptRef.current = '';
-      resetTranscript();
 
       audioChunksRef.current = [];
       videoFramesRef.current = [];
@@ -373,7 +388,8 @@ function WebcamAudioRecorderBase({
         recognition.onresult = (event) => {
           let finalTranscript = '';
           let interimTranscript = '';
-          Array.from(event.results).forEach((result) => {
+          // `results` contient toute la session : sans `resultIndex`, chaque phrase serait recomptée.
+          Array.from(event.results).slice(event.resultIndex).forEach((result) => {
             const transcript = result[0]?.transcript ?? '';
             if (result.isFinal) {
               finalTranscript += `${transcript} `;
@@ -443,16 +459,15 @@ function WebcamAudioRecorderBase({
       videoFramesRef.current = [];
       transcriptRef.current = '';
       lastFaceCenterRef.current = null;
-      resetTranscript();
       setCapturedFrameCount(0);
       syncRecordingState(false);
       syncFaceTrackingStatus('searching');
       setElapsedSeconds(0);
-      setError(captureError instanceof Error ? captureError.message : 'Impossible de démarrer l’entretien');
+      setError(mediaErrorMessage(captureError));
     } finally {
       setIsInitializing(false);
     }
-  }, [captureFrame, clearTimers, detectFacePresence, detachStream, finalizeCapture, isInitializing, isRecording, onTranscriptChange, resetTranscript, snapshotIntervalMs, syncFaceTrackingStatus, syncRecordingState, syncTranscript]);
+  }, [captureFrame, clearTimers, detectFacePresence, detachStream, devices, finalizeCapture, isInitializing, isRecording, onTranscriptChange, snapshotIntervalMs, syncFaceTrackingStatus, syncRecordingState]);
 
   useEffect(() => {
     return () => {
@@ -479,131 +494,51 @@ function WebcamAudioRecorderBase({
     };
   }, [clearTimers, detachStream]);
 
+  const faceLabel = {
+    detected: 'Visage détecté',
+    moving: 'Visage en mouvement',
+    missing: 'Visage absent',
+    unsupported: 'Détection indisponible',
+    searching: 'Recherche du visage',
+  }[faceTrackingStatus];
+
   return (
-    <section className={`rounded-3xl border border-white/10 bg-slate-950/80 p-6 text-white shadow-2xl shadow-cyan-950/20 backdrop-blur ${className ?? ''}`}>
-      <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
-        <div className="space-y-4 lg:max-w-2xl">
-          <div className="space-y-2">
-            <p className="text-xs uppercase tracking-[0.35em] text-cyan-200/70">Habits Phase 6</p>
-            <h2 className="text-2xl font-semibold text-white">{title}</h2>
-            <p className="max-w-2xl text-sm leading-6 text-slate-300">
-              Parle à voix haute, puis arrête l’enregistrement pour valider automatiquement la réponse. La caméra reste active afin de capturer des signaux d’attention.
-            </p>
+    <section aria-label={title} className={className}>
+      <div className="relative aspect-video overflow-hidden rounded-lg bg-ink">
+        <video ref={videoRef} autoPlay muted playsInline className="h-full w-full object-cover" />
+        {!isRecording && !isInitializing && (
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 px-6 text-center text-white">
+            <Camera className="h-9 w-9" aria-hidden />
+            <p>{devices ? 'Lis la question, puis démarre quand tu es prêt.' : 'Ton navigateur va demander l’accès à la caméra et au micro.'}</p>
           </div>
-
-          <div className="overflow-hidden rounded-2xl border border-white/10 bg-black/30">
-            <div className="relative aspect-video bg-slate-900">
-              <video
-                ref={videoRef}
-                autoPlay
-                muted
-                playsInline
-                className="h-full w-full object-cover"
-              />
-
-              {!isRecording && !isInitializing && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-slate-950/65 text-center">
-                  <Camera className="h-10 w-10 text-cyan-300" />
-                  <p className="text-sm text-slate-200">Prêt à démarrer l’entretien</p>
-                  <p className="text-xs text-slate-400">Clique sur &quot;Démarrer l’entretien&quot; pour demander l’accès caméra et micro.</p>
-                </div>
-              )}
-
-              {isRecording && (
-                <div className="absolute left-4 top-4 flex items-center gap-2 rounded-full border border-rose-400/30 bg-rose-500/15 px-3 py-1 text-xs font-semibold text-rose-100">
-                  <span className="inline-flex h-2.5 w-2.5 animate-pulse rounded-full bg-rose-400" />
-                  <CircleDot className="h-3.5 w-3.5" />
-                  REC
-                </div>
-              )}
-
-              <div className="absolute right-4 top-4 rounded-full border border-white/10 bg-black/50 px-3 py-1 text-xs text-slate-100 backdrop-blur">
-                Visage : {faceTrackingStatus === 'detected' ? 'détecté' : faceTrackingStatus === 'moving' ? 'en mouvement' : faceTrackingStatus === 'missing' ? 'absent' : faceTrackingStatus === 'unsupported' ? 'non supporté' : 'recherche...'}
-              </div>
-
-              <div className="absolute bottom-4 left-4 rounded-full border border-white/10 bg-black/50 px-3 py-1 text-xs text-slate-100 backdrop-blur">
-                {formattedTime}
-              </div>
-
-              <div className="absolute bottom-4 right-4 rounded-full border border-white/10 bg-black/50 px-3 py-1 text-xs text-slate-100 backdrop-blur">
-                {capturedFrameCount} frame{capturedFrameCount > 1 ? 's' : ''}
-              </div>
-            </div>
+        )}
+        {isRecording && (
+          <div className="absolute inset-x-3 bottom-3 flex flex-wrap items-center justify-between gap-2 text-sm font-medium text-white">
+            <span className="flex items-center gap-2 rounded-md bg-ink/85 px-2.5 py-1 tabular-nums">
+              <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-red-500" aria-hidden />
+              <span className="sr-only">Enregistrement en cours</span>
+              {formattedTime}
+            </span>
+            <span className="rounded-md bg-ink/85 px-2.5 py-1">{faceLabel}</span>
           </div>
-
-          <canvas ref={canvasRef} aria-hidden="true" className="hidden" />
-
-          <div className="rounded-xl border border-white/10 bg-white/5 p-4 text-xs text-slate-300">
-            <p className="flex items-center gap-2 font-medium text-slate-100">
-              <FileText className="h-4 w-4 text-cyan-300" />
-              Transcription vocale
-            </p>
-            <p className="mt-1 leading-5 text-slate-300">
-              {liveTranscript || 'La transcription de ta réponse apparaîtra ici pendant que tu parles.'}
-            </p>
-          </div>
-
-          <div className="rounded-xl border border-white/10 bg-white/5 p-4 text-xs text-slate-300">
-            <p className="flex items-center gap-2 font-medium text-slate-100">
-              <Camera className="h-4 w-4 text-cyan-300" />
-              Visage en direct
-            </p>
-            <p className="mt-1 leading-5 text-slate-300">
-              {faceTrackingStatus === 'detected' && 'Visage détecté en temps réel.'}
-              {faceTrackingStatus === 'moving' && 'Visage détecté avec mouvement.'}
-              {faceTrackingStatus === 'missing' && 'Aucun visage détecté sur les dernières frames.'}
-              {faceTrackingStatus === 'unsupported' && 'La détection faciale native n’est pas supportée dans ce navigateur.'}
-              {faceTrackingStatus === 'searching' && 'Recherche du visage en cours...'}
-            </p>
-          </div>
-
-          {error && (
-            <div className="rounded-xl border border-rose-400/20 bg-rose-500/10 p-3 text-sm text-rose-100">
-              {error}
-            </div>
-          )}
-        </div>
-
-        <div className="flex w-full flex-col gap-4 lg:max-w-sm">
-          <div className="rounded-2xl border border-white/10 bg-white/5 p-4 space-y-3">
-            <div className="flex items-center gap-2 text-sm font-semibold text-white">
-              <Mic className="h-4 w-4 text-cyan-300" />
-              Enregistrement vocal + surveillance
-            </div>
-
-            <ul className="space-y-2 text-sm text-slate-300">
-              <li>• Réponse vocale transcrite automatiquement</li>
-              <li>• Audio enregistré via <span className="font-medium text-slate-100">MediaRecorder</span></li>
-              <li>• Snapshots vidéo capturés toutes les {snapshotIntervalMs < 1000 ? `${snapshotIntervalMs} ms` : `${Math.round(snapshotIntervalMs / 1000)} s`}</li>
-              <li>• Détection faciale live si le navigateur le supporte</li>
-              <li>• Détection des changements d’onglet/focus côté navigateur</li>
-            </ul>
-          </div>
-
-          <div className="flex flex-col gap-3 rounded-2xl border border-white/10 bg-white/5 p-4">
-            <button
-              type="button"
-              onClick={isRecording ? stopRecording : startRecording}
-              disabled={isInitializing}
-              className={`inline-flex items-center justify-center gap-2 rounded-2xl px-4 py-3 text-sm font-semibold transition ${
-                isRecording
-                  ? 'bg-rose-500 text-white hover:bg-rose-400'
-                  : 'bg-cyan-400 text-slate-950 hover:bg-cyan-300'
-              } disabled:cursor-not-allowed disabled:opacity-60`}
-            >
-              {isRecording ? <Square className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
-              {isRecording ? 'Arrêter' : isInitializing ? 'Activation...' : 'Démarrer l’entretien'}
-            </button>
-
-            <div className="rounded-xl border border-white/10 bg-slate-950/40 p-3 text-xs text-slate-300">
-              <p className="font-medium text-slate-100">Conseil</p>
-              <p className="mt-1 leading-5">
-                Parle naturellement face à la caméra. Ce composant renvoie un <span className="font-medium text-slate-100">audioBase64</span>, une transcription et des frames vidéo à l’API Habits.
-              </p>
-            </div>
-          </div>
-        </div>
+        )}
       </div>
+      <canvas ref={canvasRef} aria-hidden="true" className="hidden" />
+
+      <button
+        type="button"
+        onClick={isRecording ? stopRecording : startRecording}
+        disabled={isInitializing}
+        className={`${isRecording ? 'btn-secondary' : 'btn-primary'} mt-4 w-full sm:w-auto`}
+      >
+        {isRecording ? <Square size={16} aria-hidden /> : <Mic size={16} aria-hidden />}
+        {isRecording ? 'Mettre en pause' : isInitializing ? 'Activation…' : 'Démarrer l’entretien'}
+      </button>
+      {error && (
+        <p role="alert" className="mt-3 rounded-lg bg-danger-tint px-3 py-2 text-sm text-danger">
+          {error}
+        </p>
+      )}
     </section>
   );
 }

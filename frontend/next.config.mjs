@@ -9,7 +9,7 @@ const nextConfig = {
   devIndicators: { buildActivity: false },
   assetPrefix: process.env.NEXT_PUBLIC_CDN_URL || undefined,
   experimental: {
-    optimizePackageImports: ['lucide-react', 'recharts'],
+    optimizePackageImports: ['lucide-react'],
   },
   webpack: (config, { dev, isServer }) => {
     if (dev && !isServer) {

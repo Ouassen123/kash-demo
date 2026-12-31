@@ -62,9 +62,9 @@ class IntelligenceAssessmentRequest(BaseModel):
                 "career_goals": ["software_engineer", "data_scientist"],
                 "custom_weights": {
                     "knowledge": 0.3,
-                    "abilities": 0.2,
-                    "skills": 0.4,
-                    "experience": 0.1
+                    "attitude": 0.2,
+                    "skills": 0.3,
+                    "habits": 0.2
                 }
             }
         }
@@ -140,6 +140,8 @@ class KASHScore(BaseModel):
     knowledge_score: float = Field(..., ge=0.0, le=100.0)
     abilities_score: float = Field(..., ge=0.0, le=100.0)
     skills_score: float = Field(..., ge=0.0, le=100.0)
+    # None for assessments generated before Habits was scored
+    habits_score: Optional[float] = Field(None, ge=0.0, le=100.0)
     experience_score: float = Field(..., ge=0.0, le=100.0)
     confidence: float = Field(..., ge=0.0, le=1.0)
     career_stage: CareerStageEnum

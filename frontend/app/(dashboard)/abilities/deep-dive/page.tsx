@@ -1,48 +1,72 @@
-import Link from 'next/link';
+'use client';
 
-import { fetchAttitudeProfile } from '@/lib/api';
-import { buildAttitudeDeepDiveView } from '@/lib/abilities-view';
-import { AttitudeHero } from '@/components/abilities/abilities-hero';
 import { AttitudeAssessmentRunner } from '@/components/abilities/assessment-runner';
-import { DomainScoresGrid } from '@/components/abilities/domain-scores';
-import { AttitudeRecommendations } from '@/components/abilities/recommendations';
-import { AttitudeRecentActivity } from '@/components/abilities/recent-activity';
+import { BarList, Panel, TextList } from '@/components/results/panels';
+import { DeepDiveHeader, LoadError, PageSkeleton } from '@/components/ui/deep-dive';
+import { buildAttitudeDeepDiveView } from '@/lib/abilities-view';
+import { fetchAttitudeProfile } from '@/lib/api';
+import { formatDate, label } from '@/lib/labels';
+import { useResource } from '@/lib/use-resource';
 
-async function loadAttitudeProfile() {
-  try {
-    const profile = await fetchAttitudeProfile();
-    return buildAttitudeDeepDiveView(profile);
-  } catch (error) {
-    console.error('Failed to load attitude profile', error);
-    return buildAttitudeDeepDiveView(null);
-  }
-}
+export default function AttitudeDeepDivePage() {
+  const { data, loading, retry } = useResource(fetchAttitudeProfile);
+  if (loading) return <PageSkeleton />;
+  if (!data) return <LoadError onRetry={retry} />;
 
-export default async function AttitudeDeepDivePage() {
-  const view = await loadAttitudeProfile();
+  const view = buildAttitudeDeepDiveView(data);
+  const done = view.hero.totalAssessments > 0;
 
   return (
-    <main className="mx-auto flex max-w-6xl flex-col gap-8 px-4 py-10 lg:px-0">
-      <div className="flex items-center justify-between gap-3 flex-wrap text-sm text-white/70">
-        <Link href="/" className="text-mist hover:text-white transition">
-          ← Back to dashboard
-        </Link>
-        <div className="inline-flex gap-2 text-xs text-white/60">
-          <span>Total assessments: {view.hero.totalAssessments}</span>
-          <span>• Trend: {view.hero.improvementTrend}</span>
-        </div>
-      </div>
-
-      <AttitudeHero data={view.hero} />
+    <main className="page">
+      <DeepDiveHeader
+        title="Attitude"
+        intro="Comment tu raisonnes, tu mémorises et tu restes concentré. Entraîne-toi domaine par domaine."
+        score={done ? view.hero.averageScore : null}
+        scoreLabel="Score moyen"
+        facts={
+          done
+            ? [
+                { label: 'Meilleur score', value: Math.round(view.hero.bestScore) },
+                { label: 'Tests passés', value: view.hero.totalAssessments },
+                { label: 'Tendance', value: label(view.hero.improvementTrend) },
+              ]
+            : [{ label: 'Tests passés', value: 0 }]
+        }
+      />
 
       <AttitudeAssessmentRunner />
 
-      <section className="grid gap-6 lg:grid-cols-[1.5fr_1fr]">
-        <DomainScoresGrid scores={view.domainScores} />
-        <AttitudeRecommendations recommendations={view.recommendations} />
-      </section>
-
-      <AttitudeRecentActivity items={view.recentActivity} />
+      {done && (
+        <>
+          <div className="grid items-start gap-6 lg:grid-cols-[1.4fr_1fr]">
+            <Panel title="Scores par domaine">
+              <BarList
+                tone="abilities"
+                empty="Passe un test pour voir tes scores par domaine."
+                items={view.domainScores.map((item) => ({ name: label(item.domain), value: item.score, unit: '' }))}
+              />
+            </Panel>
+            <Panel title="Conseils">
+              <TextList items={view.recommendations} empty="Passe un test pour recevoir des conseils." />
+            </Panel>
+          </div>
+          {view.recentActivity.length > 0 && (
+            <Panel title="Derniers tests">
+              <ul>
+                {view.recentActivity.map((item) => (
+                  <li key={item.assessment_id} className="row flex justify-between gap-4 first:border-t-0 first:pt-0 last:pb-0">
+                    <span>
+                      <span className="font-medium">{label(item.domain)}</span>
+                      <span className="ml-3 text-sm text-ink-faint">{formatDate(item.completed_at)}</span>
+                    </span>
+                    <span className="font-semibold tabular-nums">{Math.round(item.score)} %</span>
+                  </li>
+                ))}
+              </ul>
+            </Panel>
+          )}
+        </>
+      )}
     </main>
   );
 }

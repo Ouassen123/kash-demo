@@ -1,9 +1,10 @@
-export type DomainKey = 'knowledge' | 'abilities' | 'skills' | 'experience';
+export type DomainKey = 'knowledge' | 'abilities' | 'skills' | 'habits';
 
 export interface DomainScore {
   key: DomainKey;
   label: string;
-  score: number;
+  /** null : dimension pas encore évaluée */
+  score: number | null;
   confidence: number;
   trend: number; // delta vs previous assessment
 }
@@ -302,6 +303,8 @@ export interface IntelligenceProfile {
     knowledge: number;
     abilities: number;
     skills: number;
+    /** Absent des bilans calculés avant la prise en compte de Habits. */
+    habits?: number;
     experience: number;
   } | null;
   kash_trend: Array<{
@@ -310,6 +313,7 @@ export interface IntelligenceProfile {
     knowledge_score: number;
     abilities_score: number;
     skills_score: number;
+    habits_score?: number | null;
     experience_score: number;
   }>;
   career_insights: Record<string, any>;
@@ -416,6 +420,7 @@ export interface IntelligenceAssessmentDetail {
     knowledge_score: number;
     abilities_score: number;
     skills_score: number;
+    habits_score?: number | null;
     experience_score: number;
     confidence: number;
     career_stage: string;
@@ -448,4 +453,11 @@ export interface DashboardViewModel {
     languages: Array<{ name: string; percentage: number }>;
     topSkills: { name: string; confidence: number }[];
   };
+}
+
+export interface HabitsProfile {
+  user_id: string;
+  total_assessments: number;
+  latest_assessment: HabitsInterviewAnalysisResponse | null;
+  history: Array<{ assessment_id: string; score: number; created_at: string }>;
 }

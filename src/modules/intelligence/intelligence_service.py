@@ -9,9 +9,8 @@ import numpy as np
 
 from src.core.database import get_db
 from src.core.logging import get_logger
-from src.models.user import User
 from src.models.assessment import UserAssessment, IntelligenceAssessment
-from src.modules.intelligence.kash_scorer import KASHScorer, ScoreComponent
+from src.modules.intelligence.kash_scorer import KASHScorer, ScoreComponent, latest_attempts
 from src.modules.intelligence.shap_explainer import SHAPExplainer, ExplanationType
 
 logger = get_logger(__name__)
@@ -64,9 +63,8 @@ class IntelligenceService:
             domain_scores = {
                 'knowledge': kash_score.knowledge_score,
                 'attitude': kash_score.attitude_score,
-                'abilities': kash_score.abilities_score,
                 'skills': kash_score.skills_score,
-                'experience': kash_score.experience_score
+                'habits': kash_score.habits_score
             }
             
             feature_importance = self.shap_explainer.explain_kash_score(
@@ -88,7 +86,8 @@ class IntelligenceService:
             # Generate assessment impact analysis
             assessment_impacts = self.shap_explainer.explain_assessment_impact(
                 assessments=self._flatten_assessments(user_assessments),
-                overall_score=kash_score.overall_score
+                overall_score=kash_score.overall_score,
+                domain_weights=self.kash_scorer._get_weights(industry, custom_weights)
             )
             
             # Generate recommendation explanations
@@ -127,6 +126,7 @@ class IntelligenceService:
                         'attitude_score': kash_score.attitude_score,
                         'abilities_score': kash_score.abilities_score,
                         'skills_score': kash_score.skills_score,
+                        'habits_score': kash_score.habits_score,
                         'experience_score': kash_score.experience_score,
                         'confidence': kash_score.confidence,
                         'career_stage': kash_score.career_stage,
@@ -318,6 +318,9 @@ class IntelligenceService:
             'skills': kash_score.get('skills_score', 0),
             'experience': kash_score.get('experience_score', 0)
         }
+        # Assessments generated before Habits was scored have no value: leave it out rather than report 0.
+        if kash_score.get('habits_score') is not None:
+            current_scores['habits'] = kash_score['habits_score']
         
         # Calculate KASH trend
         kash_trend = self._calculate_kash_trend(assessments)
@@ -381,9 +384,8 @@ class IntelligenceService:
                 'domain_scores': {
                     'knowledge': kash_score.get('knowledge_score', 0),
                     'attitude': kash_score.get('attitude_score', kash_score.get('abilities_score', 0)),
-                    'abilities': kash_score.get('abilities_score', 0),
                     'skills': kash_score.get('skills_score', 0),
-                    'experience': kash_score.get('experience_score', 0)
+                    'habits': kash_score.get('habits_score') or 0
                 },
                 'technical_skills': await self._extract_technical_skills(user_assessments)
             }
@@ -464,77 +466,24 @@ class IntelligenceService:
             UserAssessment.status == 'completed'
         ).all()
         
-        # Group by assessment type
-        grouped_assessments = {
-            'knowledge': [],
-            'attitude': [],
-            'abilities': [],
-            'skills': [],
-            # Experience is derived from the interview step and stored in user.profile_data.
-            'experience': []
-        }
+        grouped_assessments = {'knowledge': [], 'attitude': [], 'skills': [], 'habits': []}
         
         for assessment in assessments:
-            assessment_type = assessment.assessment_type
-            if assessment_type in grouped_assessments:
-                grouped_assessments[assessment_type].append({
+            # Attitude results are stored under the historical 'abilities' type.
+            module = 'attitude' if assessment.assessment_type == 'abilities' else assessment.assessment_type
+            if module in grouped_assessments:
+                grouped_assessments[module].append({
                     'id': str(assessment.id),
+                    'assessment_type': module,
                     'assessment_name': assessment.assessment_name,
                     'normalized_score': assessment.normalized_score or 0,
                     'confidence_score': assessment.confidence_score or 0,
                     'result_data': assessment.result_data or {},
                     'created_at': assessment.created_at
                 })
-                if assessment_type == 'abilities':
-                    grouped_assessments['attitude'].append({
-                        'id': str(assessment.id),
-                        'assessment_name': assessment.assessment_name,
-                        'normalized_score': assessment.normalized_score or 0,
-                        'confidence_score': assessment.confidence_score or 0,
-                        'result_data': assessment.result_data or {},
-                        'created_at': assessment.created_at
-                    })
-
-        # Experience signal (4th test) derived from the interview step saved into user.profile_data.
-        # We do this instead of persisting a new DB enum value, to avoid enum migrations.
-        user_pk = user_id
-        try:
-            user_pk = uuid.UUID(user_id)
-        except Exception:
-            pass
-
-        user = self.db.query(User).filter(User.id == user_pk).first()
-        profile_data = (user.profile_data or {}) if user else {}
-        interview = profile_data.get('interview') if isinstance(profile_data, dict) else None
-
-        if isinstance(interview, dict):
-            answers = interview.get('answers')
-            if isinstance(answers, list) and any(str(a or '').strip() for a in answers):
-                text = "\n".join([str(a or "").strip() for a in answers])
-                words = [w for w in text.replace('\n', ' ').split(' ') if w.strip()]
-                word_count = len(words)
-
-                # 0..100 rubric: more detailed answers -> higher score.
-                experience_score = min(100.0, max(0.0, (word_count / 220.0) * 100.0))
-                confidence = min(1.0, 0.3 + (min(word_count, 500) / 1000.0))
-
-                grouped_assessments['experience'].append({
-                    'id': 'interview',
-                    'assessment_name': 'Interview & Motivation',
-                    'normalized_score': experience_score,
-                    'confidence_score': confidence,
-                    'result_data': {
-                        'experience_score': experience_score,
-                        'interview': {
-                            'answers': answers,
-                            'word_count': word_count,
-                            'created_at': interview.get('created_at'),
-                        }
-                    },
-                    'created_at': datetime.now(),
-                })
         
-        return grouped_assessments
+        # A retake replaces the previous attempt everywhere, not only in the score.
+        return {module: latest_attempts(items) for module, items in grouped_assessments.items()}
     
     async def _extract_feature_values(self, user_assessments: Dict[str, List[Dict[str, Any]]]) -> Dict[str, float]:
         """Extract feature values from assessments for SHAP analysis."""
@@ -548,17 +497,13 @@ class IntelligenceService:
             feature_values['knowledge_education_level'] = 0.7  # Placeholder
             feature_values['knowledge_certification_count'] = min(len(knowledge_assessments) * 0.1, 1.0)
         
-        # Attitude features (legacy abilities key still accepted)
-        attitude_assessments = user_assessments.get('attitude', user_assessments.get('abilities', []))
+        # Attitude features
+        attitude_assessments = user_assessments.get('attitude', [])
         if attitude_assessments:
             feature_values['attitude_problem_solving'] = 0.7  # Placeholder
             feature_values['attitude_critical_thinking'] = 0.6  # Placeholder
             feature_values['attitude_creativity'] = 0.5  # Placeholder
             feature_values['attitude_communication'] = 0.6  # Placeholder
-            feature_values['abilities_problem_solving'] = feature_values['attitude_problem_solving']
-            feature_values['abilities_critical_thinking'] = feature_values['attitude_critical_thinking']
-            feature_values['abilities_creativity'] = feature_values['attitude_creativity']
-            feature_values['abilities_communication'] = feature_values['attitude_communication']
         
         # Skills features
         skills_assessments = user_assessments.get('skills', [])
@@ -568,13 +513,13 @@ class IntelligenceService:
             feature_values['skills_project_complexity'] = 0.6  # Placeholder
             feature_values['skills_collaboration_skills'] = 0.5  # Placeholder
         
-        # Experience features
-        experience_assessments = user_assessments.get('experience', [])
-        if experience_assessments:
-            feature_values['experience_years_experience'] = 0.6  # Placeholder
-            feature_values['experience_project_diversity'] = min(len(experience_assessments) * 0.1, 1.0)
-            feature_values['experience_leadership_experience'] = 0.4  # Placeholder
-            feature_values['experience_growth_trajectory'] = 0.5  # Placeholder
+        # Habits features, measured during the filmed interview
+        habits_assessments = user_assessments.get('habits', [])
+        if habits_assessments:
+            breakdown = habits_assessments[-1]['result_data'].get('score_breakdown') or {}
+            for feature in ('clarity', 'relevance', 'confidence', 'engagement'):
+                if feature in breakdown:
+                    feature_values[f'habits_{feature}'] = breakdown[feature] / 100
         
         return feature_values
     
@@ -615,9 +560,8 @@ class IntelligenceService:
             'domain_scores': {
                 'knowledge': kash_score.knowledge_score,
                 'attitude': kash_score.attitude_score,
-                'abilities': kash_score.abilities_score,
                 'skills': kash_score.skills_score,
-                'experience': kash_score.experience_score
+                'habits': kash_score.habits_score
             },
             'technical_skills': await self._extract_technical_skills(user_assessments)
         }
@@ -692,6 +636,7 @@ class IntelligenceService:
                 'attitude_score': kash_score.get('attitude_score', kash_score.get('abilities_score', 0)),
                 'abilities_score': kash_score.get('abilities_score', 0),
                 'skills_score': kash_score.get('skills_score', 0),
+                'habits_score': kash_score.get('habits_score'),
                 'experience_score': kash_score.get('experience_score', 0)
             })
         
@@ -761,9 +706,7 @@ class IntelligenceService:
             'domain_progress': {
                 'knowledge': latest_kash.get('knowledge_score', 0) - earliest_kash.get('knowledge_score', 0),
                 'attitude': latest_kash.get('attitude_score', latest_kash.get('abilities_score', 0)) - earliest_kash.get('attitude_score', earliest_kash.get('abilities_score', 0)),
-                'abilities': latest_kash.get('abilities_score', 0) - earliest_kash.get('abilities_score', 0),
-                'skills': latest_kash.get('skills_score', 0) - earliest_kash.get('skills_score', 0),
-                'experience': latest_kash.get('experience_score', 0) - earliest_kash.get('experience_score', 0)
+                'skills': latest_kash.get('skills_score', 0) - earliest_kash.get('skills_score', 0)
             },
             'time_period_days': (latest.created_at - earliest.created_at).days
         }

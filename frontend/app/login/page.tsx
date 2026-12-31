@@ -1,15 +1,14 @@
 'use client';
 
 import { useState, FormEvent } from 'react';
-import { useRouter } from 'next/navigation';
+import { KashMark } from '@/components/ui/icons';
+import { KashFigure } from '@/components/ui/kash-figure';
 import { setAuthUser } from '@/lib/auth-context';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://localhost:8000/api/v1';
 
 export default function LoginPage() {
-  const router = useRouter();
   const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -44,66 +43,63 @@ export default function LoginPage() {
 
       window.location.href = userObj.is_admin ? '/admin' : '/';
     } catch (err: any) {
-      setError(`Connexion échouée : ${err.message ?? 'Vérifiez vos identifiants'}`);
+      setError(`Connexion impossible : ${err.message ?? 'vérifie ton adresse e-mail'}`);
     } finally {
       setLoading(false);
     }
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-[radial-gradient(circle_at_top,_rgba(91,129,255,0.25),_rgba(4,8,20,0.9))]">
-      <div className="w-full max-w-sm rounded-2xl border border-white/10 bg-white/5 p-8 space-y-6 backdrop-blur-xl shadow-panel animate-fade-in">
-        <div className="text-center space-y-2">
-          <h1 className="text-2xl font-bold gradient-text">KASH Platform</h1>
-          <p className="text-sm text-white/60">Connectez-vous pour accéder à votre espace</p>
-        </div>
+    <main className="grid min-h-screen lg:grid-cols-[1.1fr_1fr]">
+      <section className="hidden flex-col justify-between gap-10 bg-brand p-12 text-white lg:flex">
+        <p className="max-w-lg font-display text-4xl font-semibold leading-[1.1]">Quatre étapes pour faire le point sur tes forces</p>
+        <KashFigure className="w-full max-w-md self-center" />
+        <p className="text-white/80">Knowledge, Attitude, Skills, Habits.</p>
+      </section>
 
-        <form onSubmit={handleDevLogin} className="space-y-4">
-          <div className="space-y-2">
-            <label className="text-xs text-white/60 uppercase tracking-wider">Email</label>
+      <section className="flex items-center justify-center bg-surface px-4 py-12 sm:px-6">
+        <div className="w-full max-w-sm">
+          <KashMark size={44} />
+          <h1 className="page-title mt-6">Connexion à KASH</h1>
+
+          <form onSubmit={handleDevLogin} className="mt-8">
+            <label htmlFor="email" className="block font-medium">
+              Adresse e-mail
+            </label>
             <input
+              id="email"
               type="email"
+              autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="dev.student@kash.local"
-              className="w-full rounded-xl border border-white/15 bg-white/5 px-4 py-3 text-sm text-white placeholder:text-white/30 focus:border-indigo-400/60 focus:outline-none"
+              aria-invalid={error ? true : undefined}
+              aria-describedby={error ? 'login-error' : undefined}
+              className="field mt-2 w-full"
               required
             />
-          </div>
-          <div className="space-y-2">
-            <label className="text-xs text-white/60 uppercase tracking-wider">Mot de passe</label>
-            <input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••"
-              className="w-full rounded-xl border border-white/15 bg-white/5 px-4 py-3 text-sm text-white placeholder:text-white/30 focus:border-indigo-400/60 focus:outline-none"
-            />
-          </div>
-
-          {error && <p className="text-sm text-rose-300 bg-rose-500/10 rounded-xl px-3 py-2">{error}</p>}
-
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full rounded-xl bg-gradient-to-r from-indigo-500 via-violet-500 to-aurora py-3 text-sm font-semibold text-white hover:opacity-90 transition disabled:opacity-60 shadow-lg"
-          >
-            {loading ? 'Connexion...' : 'Se connecter'}
-          </button>
-        </form>
-
-        <div className="border-t border-white/10 pt-4">
-          <p className="text-xs text-white/40 text-center">Mode développement — pas de Firebase requis</p>
-          <div className="mt-3 flex flex-col gap-2">
-            <button onClick={() => setEmail('dev.student@kash.local')} className="rounded-xl border border-aurora/30 bg-aurora/5 px-3 py-2 text-xs text-aurora hover:bg-aurora/10 transition text-center">
-              → Candidat test : dev.student@kash.local
+            {error && (
+              <p id="login-error" role="alert" className="mt-3 rounded-lg bg-danger-tint px-3 py-2 text-sm text-danger">
+                {error}
+              </p>
+            )}
+            <button type="submit" disabled={loading} className="btn-primary mt-5 w-full text-base">
+              {loading ? 'Connexion…' : 'Se connecter'}
             </button>
-            <button onClick={() => setEmail('admin@kash.local')} className="rounded-xl border border-corail/30 bg-corail/5 px-3 py-2 text-xs text-corail hover:bg-corail/10 transition text-center">
-              → Admin test : admin@kash.local
-            </button>
+          </form>
+
+          <div className="mt-10 border-t border-line pt-5">
+            <p className="text-sm text-ink-faint">Version de démonstration : choisis un compte de test.</p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button type="button" onClick={() => setEmail('dev.student@kash.local')} className="btn-secondary flex-1">
+                Candidat
+              </button>
+              <button type="button" onClick={() => setEmail('admin@kash.local')} className="btn-secondary flex-1">
+                Administrateur
+              </button>
+            </div>
           </div>
         </div>
-      </div>
-    </div>
+      </section>
+    </main>
   );
 }

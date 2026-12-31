@@ -17,43 +17,7 @@ export interface SkillsDeepDiveView {
   recentActivity: SkillsProfile['recent_activity'];
 }
 
-const fallbackProfile: SkillsProfile = {
-  user_id: 'placeholder',
-  total_assessments: 0,
-  technical_skills: {
-    skills_by_category: {
-      programming: [
-        { name: 'Python', confidence: 0.85, proficiency_level: 'advanced' },
-        { name: 'TypeScript', confidence: 0.72, proficiency_level: 'intermediate' },
-      ],
-    },
-    proficiency_distribution: { beginner: 1, intermediate: 2, advanced: 1, expert: 0 },
-    total_unique_skills: 4,
-    top_skills: [
-      { name: 'Python', confidence: 0.85 },
-      { name: 'TypeScript', confidence: 0.72 },
-    ],
-  },
-  programming_languages: {
-    Python: 1200,
-    TypeScript: 800,
-    Go: 200,
-  },
-  overall_performance: {
-    average_score: 68,
-    best_score: 82,
-    improvement_trend: 'improving',
-    skill_diversity: 4,
-    language_diversity: 3,
-  },
-  project_complexity_trend: [],
-  recommendations: ['Ship a TypeScript-heavy project', 'Practice Go concurrency patterns'],
-  recent_activity: [],
-  last_assessment: undefined,
-};
-
-export function buildSkillsDeepDiveView(profile?: SkillsProfile | null): SkillsDeepDiveView {
-  const data = profile ?? fallbackProfile;
+export function buildSkillsDeepDiveView(data: SkillsProfile): SkillsDeepDiveView {
   const performance = data.overall_performance ?? {};
   const technicalSkills = data.technical_skills ?? {};
   const languages = data.programming_languages ?? {};
@@ -89,29 +53,11 @@ export function buildSkillsDeepDiveView(profile?: SkillsProfile | null): SkillsD
       totalUniqueSkills: technicalSkills.total_unique_skills ?? performance.skill_diversity ?? 0,
       languageDiversity: performance.language_diversity ?? languageList.length,
     },
-    languages: languageList.length ? languageList : [
-      { name: 'Python', count: 1200, percentage: 45 },
-      { name: 'TypeScript', count: 800, percentage: 30 },
-      { name: 'Go', count: 200, percentage: 15 },
-      { name: 'Rust', count: 150, percentage: 10 },
-    ],
-    proficiencyDistribution:
-      proficiencyDistribution.length > 0
-        ? proficiencyDistribution
-        : [
-            { level: 'beginner', count: 2 },
-            { level: 'intermediate', count: 3 },
-            { level: 'advanced', count: 2 },
-            { level: 'expert', count: 1 },
-          ],
-    categories: categories.length ? categories : [{ name: 'programming', skills: technicalSkills.skills_by_category?.programming ?? [] }],
-    timeline: timeline.length
-      ? timeline
-      : [
-          { date: new Date().toISOString(), complexity: 65, project_name: 'Sample Project' },
-          { date: new Date(Date.now() - 6048e5).toISOString(), complexity: 55, project_name: 'API Refactor' },
-        ],
-    recommendations: data.recommendations?.length ? data.recommendations : fallbackProfile.recommendations,
-    recentActivity: data.recent_activity?.length ? data.recent_activity : fallbackProfile.recent_activity,
+    languages: languageList,
+    proficiencyDistribution,
+    categories,
+    timeline,
+    recommendations: data.recommendations ?? [],
+    recentActivity: data.recent_activity ?? [],
   };
 }

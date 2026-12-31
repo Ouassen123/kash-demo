@@ -2,11 +2,19 @@
 
 from __future__ import annotations
 
-from typing import Dict, List, Optional
-from fastapi import APIRouter, HTTPException, UploadFile, File
-from pydantic import BaseModel
+import uuid
+from datetime import datetime
+from typing import Dict
 
+from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
+from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
+
+from src.core.auth import get_current_user
+from src.core.database import get_db
 from src.core.logging import get_logger
+from src.models.assessment import UserAssessment
+from src.models.user import User
 from src.modules.skills.practical_challenges import (
     get_challenges_by_domain,
     get_all_practical_challenges,
@@ -33,6 +41,7 @@ _TECH_DOMAIN_TO_CHALLENGE_DOMAIN = {
 class PracticalSubmitRequest(BaseModel):
     challenge_id: str
     answers: Dict[str, str]  # {test_case_name: answer_text}
+    save: bool = Field(default=True, description="Set to false to try the challenge without recording the result")
 
 
 class CVRecommendRequest(BaseModel):
@@ -96,13 +105,46 @@ async def get_practical_challenge(challenge_id: str):
 
 
 @router.post("/submit")
-async def submit_practical_challenge(request: PracticalSubmitRequest):
-    """Submit answers for a practical challenge and get scoring results."""
+async def submit_practical_challenge(
+    request: PracticalSubmitRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Submit answers for a practical challenge, score them and record the result."""
     challenge = get_challenge_by_id(request.challenge_id)
     if not challenge:
         raise HTTPException(status_code=404, detail=f"Challenge {request.challenge_id} not found")
 
     result = score_practical_challenge(challenge, request.answers)
+
+    if request.save:
+        now = datetime.now()
+        score = result["overall_score"]
+        answered = sum(1 for tc in challenge.test_cases if request.answers.get(tc.name, "").strip())
+        db.add(UserAssessment(
+            id=uuid.uuid4(),
+            user_id=current_user.id,
+            assessment_type="skills",
+            # One name for every case: the candidate's latest case is the one that counts.
+            assessment_name="Practical Case",
+            assessment_version="1.0",
+            status="completed",
+            created_at=now,
+            started_at=now,
+            completed_at=now,
+            input_data={
+                "source_type": "practical",
+                "project_name": challenge.title,
+                "challenge_id": challenge.id,
+                "answers": request.answers,
+            },
+            result_data=result,
+            raw_score=score,
+            normalized_score=score,
+            confidence_score=answered / max(len(challenge.test_cases), 1),
+        ))
+        db.commit()
+
     return result
 
 

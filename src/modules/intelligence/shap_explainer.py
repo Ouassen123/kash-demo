@@ -3,6 +3,7 @@
 import numpy as np
 import pandas as pd
 from typing import Dict, List, Any, Optional, Tuple
+from collections import Counter
 from dataclasses import dataclass
 from datetime import datetime
 import uuid
@@ -90,16 +91,6 @@ class SHAPExplainer:
                 'adaptability': 0.10,
                 'emotional_intelligence': 0.05
             },
-            'abilities': {
-                'problem_solving': 0.20,
-                'critical_thinking': 0.15,
-                'creativity': 0.15,
-                'communication': 0.15,
-                'leadership': 0.10,
-                'teamwork': 0.10,
-                'adaptability': 0.10,
-                'emotional_intelligence': 0.05
-            },
             'skills': {
                 'technical_proficiency': 0.25,
                 'practical_experience': 0.20,
@@ -109,14 +100,11 @@ class SHAPExplainer:
                 'collaboration_skills': 0.10,
                 'continuous_learning': 0.10
             },
-            'experience': {
-                'years_experience': 0.20,
-                'project_diversity': 0.15,
-                'leadership_experience': 0.15,
-                'industry_experience': 0.15,
-                'achievement_impact': 0.10,
-                'responsibility_level': 0.10,
-                'growth_trajectory': 0.15
+            'habits': {
+                'clarity': 0.25,
+                'relevance': 0.25,
+                'confidence': 0.25,
+                'engagement': 0.25
             }
         }
         
@@ -132,10 +120,9 @@ class SHAPExplainer:
                 },
                 'preferred_kash_weights': {
                     'knowledge': 0.2,
-                    'attitude': 0.25,
-                    'abilities': 0.25,
+                    'attitude': 0.2,
                     'skills': 0.4,
-                    'experience': 0.15
+                    'habits': 0.2
                 }
             },
             'data_scientist': {
@@ -148,9 +135,9 @@ class SHAPExplainer:
                 },
                 'preferred_kash_weights': {
                     'knowledge': 0.35,
-                    'abilities': 0.25,
+                    'attitude': 0.2,
                     'skills': 0.3,
-                    'experience': 0.1
+                    'habits': 0.15
                 }
             },
             'product_manager': {
@@ -164,9 +151,8 @@ class SHAPExplainer:
                 'preferred_kash_weights': {
                     'knowledge': 0.25,
                     'attitude': 0.4,
-                    'abilities': 0.4,
-                    'skills': 0.2,
-                    'experience': 0.15
+                    'skills': 0.15,
+                    'habits': 0.2
                 }
             },
             'ux_designer': {
@@ -178,11 +164,10 @@ class SHAPExplainer:
                     'collaboration': 0.7
                 },
                 'preferred_kash_weights': {
-                    'knowledge': 0.3,
-                    'attitude': 0.35,
-                    'abilities': 0.35,
-                    'skills': 0.25,
-                    'experience': 0.1
+                    'knowledge': 0.25,
+                    'attitude': 0.3,
+                    'skills': 0.3,
+                    'habits': 0.15
                 }
             },
             'devops_engineer': {
@@ -195,9 +180,9 @@ class SHAPExplainer:
                 },
                 'preferred_kash_weights': {
                     'knowledge': 0.2,
-                    'abilities': 0.25,
+                    'attitude': 0.15,
                     'skills': 0.45,
-                    'experience': 0.1
+                    'habits': 0.2
                 }
             }
         }
@@ -401,7 +386,8 @@ class SHAPExplainer:
     def explain_assessment_impact(
         self,
         assessments: List[Dict[str, Any]],
-        overall_score: float
+        overall_score: float,
+        domain_weights: Optional[Dict[str, float]] = None
     ) -> List[AssessmentImpact]:
         """
         Explain impact of each assessment on overall score.
@@ -409,6 +395,7 @@ class SHAPExplainer:
         Args:
             assessments: List of completed assessments
             overall_score: Current overall KASH score
+            domain_weights: Weights used for the score, so that contributions add up to it
             
         Returns:
             List of assessment impact explanations
@@ -417,6 +404,7 @@ class SHAPExplainer:
         
         try:
             impacts = []
+            per_type = Counter(a.get('assessment_type', 'unknown') for a in assessments)
             
             for assessment in assessments:
                 assessment_type = assessment.get('assessment_type', 'unknown')
@@ -425,7 +413,9 @@ class SHAPExplainer:
                 confidence = assessment.get('confidence_score', 0)
                 
                 # Calculate contribution to overall score
-                domain_weight = self._get_domain_weight(assessment_type)
+                domain_weight = (domain_weights or {}).get(
+                    assessment_type, self._get_domain_weight(assessment_type)
+                ) / per_type[assessment_type]
                 score_contribution = score * domain_weight
                 
                 # Calculate confidence impact
@@ -484,15 +474,15 @@ class SHAPExplainer:
                     )
                 elif rec_type == 'attitude':
                     explanation = self._explain_attitude_recommendation(
-                        recommendation, domain_scores.get('attitude', domain_scores.get('abilities', 0)), user_profile
+                        recommendation, domain_scores.get('attitude', 0), user_profile
                     )
                 elif rec_type == 'skills':
                     explanation = self._explain_skills_recommendation(
                         recommendation, domain_scores.get('skills', 0), user_profile
                     )
-                elif rec_type == 'experience':
-                    explanation = self._explain_experience_recommendation(
-                        recommendation, domain_scores.get('experience', 0), user_profile
+                elif rec_type == 'habits':
+                    explanation = self._explain_habits_recommendation(
+                        recommendation, domain_scores.get('habits', 0), user_profile
                     )
                 else:
                     explanation = self._explain_general_recommendation(
@@ -635,7 +625,7 @@ class SHAPExplainer:
         domain_scores = user_profile.get('domain_scores', {})
         if domain_scores.get('skills', 0) >= 70:
             reasons.append("Strong technical foundation")
-        if domain_scores.get('attitude', domain_scores.get('abilities', 0)) >= 70:
+        if domain_scores.get('attitude', 0) >= 70:
             reasons.append("Well-developed attitude skills")
         if domain_scores.get('knowledge', 0) >= 70:
             reasons.append("Solid theoretical knowledge")
@@ -697,9 +687,8 @@ class SHAPExplainer:
         weights = {
             'knowledge': 0.25,
             'attitude': 0.25,
-            'abilities': 0.25,
             'skills': 0.30,
-            'experience': 0.20
+            'habits': 0.20
         }
         return weights.get(assessment_type, 0.25)
     
@@ -707,14 +696,14 @@ class SHAPExplainer:
         """Classify recommendation type."""
         recommendation_lower = recommendation.lower()
         
-        if any(keyword in recommendation_lower for keyword in ['knowledge', 'learn', 'study', 'education']):
+        if any(keyword in recommendation_lower for keyword in ['habit', 'interview', 'routine']):
+            return 'habits'
+        elif any(keyword in recommendation_lower for keyword in ['knowledge', 'learn', 'study', 'education']):
             return 'knowledge'
         elif any(keyword in recommendation_lower for keyword in ['attitude', 'abilities', 'skills', 'practice', 'develop']):
             return 'attitude'
         elif any(keyword in recommendation_lower for keyword in ['technical', 'programming', 'code', 'project']):
             return 'skills'
-        elif any(keyword in recommendation_lower for keyword in ['experience', 'work', 'internship', 'real-world']):
-            return 'experience'
         else:
             return 'general'
     
@@ -769,19 +758,19 @@ class SHAPExplainer:
         else:
             return f"Your strong technical skills ({skills_score:.1f}/100) position you well for advanced roles"
     
-    def _explain_experience_recommendation(
+    def _explain_habits_recommendation(
         self, 
         recommendation: str, 
-        experience_score: float, 
+        habits_score: float, 
         user_profile: Dict[str, Any]
     ) -> str:
-        """Explain experience-based recommendation."""
-        if experience_score < 50:
-            return f"Your experience score ({experience_score:.1f}/100) indicates need for more real-world application"
-        elif experience_score < 70:
-            return f"Gaining diverse experience will raise your score from {experience_score:.1f}/100 and build credibility"
+        """Explain habits-based recommendation."""
+        if habits_score < 50:
+            return f"Your habits score ({habits_score:.1f}/100) shows that regular interview practice will help most"
+        elif habits_score < 70:
+            return f"Regular practice will raise your habits score from {habits_score:.1f}/100"
         else:
-            return f"Your solid experience ({experience_score:.1f}/100) provides a strong foundation for career advancement"
+            return f"Your solid habits ({habits_score:.1f}/100) support your career progress"
     
     def _explain_general_recommendation(
         self, 

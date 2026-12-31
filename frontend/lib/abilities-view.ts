@@ -15,31 +15,7 @@ export interface AttitudeDeepDiveView {
 export type AbilitiesDeepDiveView = AttitudeDeepDiveView;
 export type AttitudeDeepDiveViewModel = AttitudeDeepDiveView;
 
-const fallbackProfile: AttitudeProfile = {
-  user_id: 'placeholder',
-  total_assessments: 0,
-  domain_scores: {
-    analytical_reasoning: 72,
-    verbal_reasoning: 65,
-    problem_solving: 78,
-    creativity: 69,
-  },
-  overall_performance: {
-    average_score: 71,
-    best_score: 82,
-    total_assessments: 4,
-    improvement_trend: 'improving',
-  },
-  recommendations: [
-    'Continue practicing analytical reasoning through timed case drills.',
-    'Run another adaptive assessment for verbal reasoning next week.',
-  ],
-  recent_activity: [],
-  last_assessment: undefined,
-};
-
-export function buildAttitudeDeepDiveView(profile?: AttitudeProfile | null): AttitudeDeepDiveView {
-  const data = profile ?? fallbackProfile;
+export function buildAttitudeDeepDiveView(data: AttitudeProfile): AttitudeDeepDiveView {
   const overall = data.overall_performance ?? {};
 
   const rawDomainScores = data.domain_scores ?? {};
@@ -56,11 +32,9 @@ export function buildAttitudeDeepDiveView(profile?: AttitudeProfile | null): Att
       totalAssessments: data.total_assessments ?? overall.total_assessments ?? 0,
       improvementTrend: overall.improvement_trend ?? 'insufficient_data',
     },
-    domainScores: domainScores.length
-      ? domainScores
-      : Object.entries(fallbackProfile.domain_scores).map(([domain, score]) => ({ domain, score })),
-    recommendations: data.recommendations?.length ? data.recommendations : fallbackProfile.recommendations,
-    recentActivity: data.recent_activity?.length ? data.recent_activity : fallbackProfile.recent_activity,
+    domainScores,
+    recommendations: data.recommendations ?? [],
+    recentActivity: data.recent_activity ?? [],
   };
 }
 

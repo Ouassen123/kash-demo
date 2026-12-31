@@ -1,5 +1,5 @@
-import type { Metadata } from 'next';
-import { Space_Grotesk, JetBrains_Mono } from 'next/font/google';
+import type { Metadata, Viewport } from 'next';
+import { Inter, JetBrains_Mono, Poppins } from 'next/font/google';
 import Script from 'next/script';
 import './globals.css';
 import QueryProvider from '../providers/query-provider';
@@ -7,20 +7,30 @@ import { ServiceWorkerRegister } from '../components/performance/service-worker-
 import { BrowserErrorGuard } from '../components/performance/browser-error-guard';
 import { AuthProvider } from '../lib/auth-context';
 import { TopNav } from '../components/layout/top-nav';
-import { AssistantPopup } from '../components/onboarding/assistant-popup';
 
-const spaceGrotesk = Space_Grotesk({ subsets: ['latin'], variable: '--font-sans' });
-const jetBrains = JetBrains_Mono({ subsets: ['latin'], variable: '--font-mono' });
+const inter = Inter({ subsets: ['latin'], variable: '--font-sans' });
+const poppins = Poppins({ subsets: ['latin'], weight: '600', variable: '--font-display' });
+// Utilisée seulement dans l'admin : pas de préchargement sur les pages candidat.
+const jetBrains = JetBrains_Mono({ subsets: ['latin'], variable: '--font-mono', preload: false });
 
 export const metadata: Metadata = {
-  title: 'KASH Intelligence Platform',
-  description: 'Career intelligence scoring and insights across Knowledge, Attitude, Skills, and Holistic Intelligence.',
+  title: 'KASH, ton bilan professionnel',
+  description:
+    'Un bilan en quatre étapes pour connaître tes forces : Knowledge, Attitude, Skills et Habits.',
 };
+
+export const viewport: Viewport = { themeColor: '#1E3A8A' };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${spaceGrotesk.variable} ${jetBrains.variable}`}>
-      <body className="bg-midnight text-white antialiased">
+    <html lang="fr" className={`${inter.variable} ${poppins.variable} ${jetBrains.variable}`}>
+      <body>
+        <a
+          href="#contenu"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-surface focus:px-4 focus:py-3"
+        >
+          Aller au contenu
+        </a>
         <Script id="suppress-metamask-extension-error" strategy="beforeInteractive">
           {`(function () {
   try {
@@ -49,12 +59,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         </Script>
         <QueryProvider>
           <AuthProvider>
-            <div className="min-h-screen bg-[radial-gradient(circle_at_top,_rgba(91,129,255,0.25),_rgba(4,8,20,0.9))]">
-              <TopNav />
+            <TopNav />
+            <div id="contenu" tabIndex={-1} className="outline-none">
               {children}
-              <AssistantPopup />
-              <BrowserErrorGuard />
             </div>
+            <BrowserErrorGuard />
           </AuthProvider>
         </QueryProvider>
         <ServiceWorkerRegister />

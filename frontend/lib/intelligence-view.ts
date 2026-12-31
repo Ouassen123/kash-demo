@@ -35,66 +35,6 @@ export interface IntelligenceInsightsView {
   assessments: IntelligenceAssessmentSummaryApi[];
 }
 
-const fallbackProfile: IntelligenceProfile = {
-  user_id: 'placeholder',
-  total_assessments: 0,
-  current_kash_score: {
-    overall: 70,
-    knowledge: 68,
-    abilities: 72,
-    skills: 74,
-    experience: 65,
-  },
-  kash_trend: [
-    { date: new Date().toISOString(), overall_score: 70, knowledge_score: 68, abilities_score: 72, skills_score: 74, experience_score: 65 },
-  ],
-  career_insights: {
-    strengths: ['Technical depth', 'Problem solving'],
-    improvement_areas: ['Leadership'],
-    career_explanations: [
-      {
-        career: 'software_engineer',
-        match_score: 78,
-        key_factors: ['Strong skills portfolio'],
-        skill_gaps: ['System design'],
-        development_needs: ['Lead a cross-team project'],
-      },
-    ],
-  },
-  feature_importance_trends: {
-    skills_technical_proficiency: {
-      current_importance: 0.34,
-      trend_direction: 'increasing',
-      historical_values: [],
-      summary: 'Code quality and repo depth heavily influenced the score.',
-    },
-  },
-  recommendation_history: [
-    { recommendation: 'Focus on system design drills', priority: 'high', created_at: new Date().toISOString() },
-  ],
-  skill_development_progress: {},
-  last_assessment: new Date().toISOString(),
-  career_stage: 'intermediate',
-  confidence: 0.78,
-};
-
-const fallbackAssessments: IntelligenceAssessmentSummaryApi[] = [
-  {
-    assessment_id: 'placeholder',
-    assessment_name: 'KASH Intelligence Scan',
-    status: 'completed',
-    created_at: new Date().toISOString(),
-    completed_at: new Date().toISOString(),
-    overall_score: 70,
-    confidence: 0.75,
-    career_stage: 'intermediate',
-    industry: 'technology',
-    career_goals_count: 2,
-    strengths_count: 3,
-    recommendations_count: 3,
-  },
-];
-
 function buildFeatureImportance(profile: IntelligenceProfile): FeatureImportanceItem[] {
   const trends = profile.feature_importance_trends ?? {};
   const items = Object.entries(trends).map(([feature, data]: [string, any]) => {
@@ -107,13 +47,9 @@ function buildFeatureImportance(profile: IntelligenceProfile): FeatureImportance
       shap_value: currentImportance,
       contribution_percentage: Math.round(currentImportance * 100),
       direction,
-      explanation: data?.summary ?? 'Key influence on the overall score.',
+      explanation: data?.summary ?? 'Influence sur le score global.',
     } satisfies FeatureImportanceItem;
   });
-
-  if (items.length === 0) {
-    return buildFeatureImportance(fallbackProfile);
-  }
 
   return items.sort((a, b) => Math.abs(b.shap_value) - Math.abs(a.shap_value)).slice(0, 6);
 }
@@ -123,7 +59,7 @@ function buildCareerInsights(profile: IntelligenceProfile): CareerInsightCard[] 
   const explanations = insights.career_explanations ?? [];
 
   if (!Array.isArray(explanations) || explanations.length === 0) {
-    return buildCareerInsights(fallbackProfile);
+    return [];
   }
 
   return explanations.map((item: any) => ({
@@ -138,48 +74,31 @@ function buildCareerInsights(profile: IntelligenceProfile): CareerInsightCard[] 
 function buildRecommendationHistory(profile: IntelligenceProfile): RecommendationHistoryItem[] {
   const history = profile.recommendation_history ?? [];
 
-  if (!history.length) {
-    return buildRecommendationHistory(fallbackProfile);
-  }
-
   return history.map((entry: any) => ({
-    text: entry.recommendation ?? 'Recommendation available',
+    text: entry.recommendation ?? entry.recommendations?.join(' ') ?? '',
     priority: (entry.priority ?? 'medium') as RecommendationHistoryItem['priority'],
     date: entry.created_at,
   }));
 }
 
 export function buildIntelligenceInsightsView(
-  profile?: IntelligenceProfile | null,
-  assessments?: IntelligenceAssessmentSummaryApi[] | null
+  data: IntelligenceProfile,
+  assessments: IntelligenceAssessmentSummaryApi[] = []
 ): IntelligenceInsightsView {
-  const data = profile ?? fallbackProfile;
-  const assessmentSummaries = assessments?.length ? assessments : fallbackAssessments;
-
-  const heroScore = data.current_kash_score?.overall ?? fallbackProfile.current_kash_score!.overall;
-  const heroConfidence = data.confidence ?? fallbackProfile.confidence ?? 0;
-  const stage = data.career_stage ?? fallbackProfile.career_stage ?? 'explorer';
-  const lastUpdated = data.last_assessment ?? fallbackProfile.last_assessment ?? new Date().toISOString();
-
-  const trendPoints = (data.kash_trend ?? []).map((point) => ({
-    date: point.date,
-    overall: point.overall_score,
-  }));
-
   return {
     hero: {
-      overallScore: heroScore,
-      confidence: heroConfidence,
-      careerStage: stage,
+      overallScore: data.current_kash_score?.overall ?? 0,
+      confidence: data.confidence ?? 0,
+      careerStage: data.career_stage ?? 'explorer',
       totalAssessments: data.total_assessments ?? 0,
-      lastUpdated,
+      lastUpdated: data.last_assessment ?? '',
     },
-    trendPoints: trendPoints.length ? trendPoints : fallbackProfile.kash_trend.map((point) => ({ date: point.date, overall: point.overall_score })),
+    trendPoints: (data.kash_trend ?? []).map((point) => ({ date: point.date, overall: point.overall_score })),
     featureImportance: buildFeatureImportance(data),
-    strengths: data.career_insights?.strengths ?? fallbackProfile.career_insights.strengths,
-    improvementAreas: data.career_insights?.improvement_areas ?? fallbackProfile.career_insights.improvement_areas,
+    strengths: data.career_insights?.strengths ?? [],
+    improvementAreas: data.career_insights?.improvement_areas ?? [],
     careerExplanations: buildCareerInsights(data),
-    recommendationHistory: buildRecommendationHistory(data),
-    assessments: assessmentSummaries,
+    recommendationHistory: buildRecommendationHistory(data).filter((item) => item.text),
+    assessments,
   };
 }

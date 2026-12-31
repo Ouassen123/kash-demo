@@ -111,3 +111,40 @@ async def analyze_interview(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Interview analysis failed",
         )
+
+
+@router.get("/profile")
+async def get_habits_profile(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Return the user's latest Habits interview result and the score history."""
+    # Select columns explicitly: input_data holds the raw audio and video of each interview.
+    rows = (
+        db.query(
+            UserAssessment.id,
+            UserAssessment.normalized_score,
+            UserAssessment.created_at,
+            UserAssessment.result_data,
+        )
+        .filter(
+            UserAssessment.user_id == current_user.id,
+            UserAssessment.assessment_type == "habits",
+            UserAssessment.status == "completed",
+        )
+        .order_by(UserAssessment.created_at.desc())
+        .all()
+    )
+    return {
+        "user_id": str(current_user.id),
+        "total_assessments": len(rows),
+        "latest_assessment": rows[0].result_data if rows else None,
+        "history": [
+            {
+                "assessment_id": str(row.id),
+                "score": row.normalized_score or 0,
+                "created_at": row.created_at,
+            }
+            for row in rows[:10]
+        ],
+    }
