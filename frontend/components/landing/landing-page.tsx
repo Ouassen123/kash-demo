@@ -84,7 +84,7 @@ export function LandingPage() {
   }, []);
 
   return (
-    <main className="pb-0">
+    <main className="landing pb-0">
       {/* ── HERO navy façon Whitepace ─────────────────────────── */}
       <section className="relative overflow-hidden" style={{ backgroundColor: NAVY }}>
         <NavyBackdrop />
