@@ -338,13 +338,13 @@ async def get_knowledge_assessment(
 
             skill_matches=[{
                 'user_skill': match.get('user_skill', match.get('name', '')),
-                'esco_skill': match.get('esco_skill', {'label': match.get('esco_label', ''), 'uri': match.get('esco_uri', '')}),
-                'similarity_score': match.get('similarity_score', match.get('esco_confidence', 0.0)),
+                'esco_skill': match.get('esco_skill', {'label': match.get('esco_label', match.get('name', '')), 'uri': match.get('esco_uri', '')}),
+                'similarity_score': min(max(float(match.get('similarity_score', match.get('esco_confidence', 0.0)) or 0.0), 0.0), 1.0),
                 'match_type': match.get('match_type', 'partial')
             } for match in skill_matches],
             occupation_matches=[{
                 'occupation': match.get('occupation', {'title': match.get('onet_title', match.get('title', '')), 'code': match.get('onet_code', '')}),
-                'match_score': match.get('match_score', match.get('confidence', 0.0)),
+                'match_score': min(max(float(match.get('match_score', match.get('confidence', 0.0)) or 0.0), 0.0), 1.0),
                 'required_skills': match.get('required_skills', []),
                 'missing_skills': match.get('missing_skills', []),
                 'skill_coverage': match.get('skill_coverage', 0.0)
