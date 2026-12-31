@@ -4,13 +4,13 @@ import Link from 'next/link';
 import { useEffect } from 'react';
 import { Brain, FileText, Video, Code, GraduationCap, TrendingUp, Camera, ArrowRight, CheckCircle2 } from 'lucide-react';
 
-// Photos d'étudiants en ingénierie — Wikimedia Commons (licences CC)
-const PHOTO_HERO = 'https://upload.wikimedia.org/wikipedia/commons/b/b4/Estia_students.jpg';
-const PHOTO_TEAM = 'https://upload.wikimedia.org/wikipedia/commons/b/b9/Engineering_Fabrication_Laboratory_%28Student_Shop%29_%2811422903023%29.jpg';
-const PHOTO_BENCH = 'https://upload.wikimedia.org/wikipedia/commons/2/25/Student_Laboratory_Microprocessor_FME_CTU.jpg';
-const PHOTO_LAB = 'https://upload.wikimedia.org/wikipedia/commons/0/06/Engineering_Fabrication_Laboratory_%28Student_Shop%29_%2811422728555%29.jpg';
-const PHOTO_CODING = 'https://upload.wikimedia.org/wikipedia/commons/e/e0/Hackathon_Participant_from_ETH_Z%C3%BCrich_picture_number_2.jpg';
-const PHOTO_DESIGN = 'https://upload.wikimedia.org/wikipedia/commons/e/e6/FMF_Studentai.jpg';
+// Photos d'étudiants en ingénierie — Wikimedia Commons (licences CC), CDN thumb 960px
+const PHOTO_HERO = 'https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b4/Estia_students.jpg/960px-Estia_students.jpg';
+const PHOTO_TEAM = 'https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b9/Engineering_Fabrication_Laboratory_%28Student_Shop%29_%2811422903023%29.jpg/960px-Engineering_Fabrication_Laboratory_%28Student_Shop%29_%2811422903023%29.jpg';
+const PHOTO_BENCH = 'https://thumb.wikimedia.org/wikipedia/commons/thumb/2/25/Student_Laboratory_Microprocessor_FME_CTU.jpg/960px-Student_Laboratory_Microprocessor_FME_CTU.jpg';
+const PHOTO_LAB = 'https://thumb.wikimedia.org/wikipedia/commons/thumb/0/06/Engineering_Fabrication_Laboratory_%28Student_Shop%29_%2811422728555%29.jpg/960px-Engineering_Fabrication_Laboratory_%28Student_Shop%29_%2811422728555%29.jpg';
+const PHOTO_CODING = 'https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e0/Hackathon_Participant_from_ETH_Z%C3%BCrich_picture_number_2.jpg/960px-Hackathon_Participant_from_ETH_Z%C3%BCrich_picture_number_2.jpg';
+const PHOTO_DESIGN = 'https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e6/FMF_Studentai.jpg/960px-FMF_Studentai.jpg';
 
 // Palette inspirée du template Whitepace : navy profond + accent jaune + bleu clair
 const NAVY = '#043873';
