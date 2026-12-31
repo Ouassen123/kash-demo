@@ -341,10 +341,19 @@ async def get_knowledge_assessment(
                 knowledge_scores['normalized_score'] = 0.0
             if knowledge_scores.get('filiere_confidence') is not None:
                 knowledge_scores['filiere_confidence'] = str(knowledge_scores['filiere_confidence'])
+            if not knowledge_scores.get('predicted_filiere'):
+                knowledge_scores['predicted_filiere'] = knowledge_scores.get('filiere') or None
             if not isinstance(knowledge_scores.get('domain_breakdown'), dict):
                 knowledge_scores['domain_breakdown'] = {}
             if not isinstance(knowledge_scores.get('detected_tech_domains'), dict):
-                knowledge_scores['detected_tech_domains'] = {}
+                doms = knowledge_scores.get('detected_tech_domains')
+                if isinstance(doms, list):
+                    knowledge_scores['detected_tech_domains'] = {
+                        str(d.get('domain') if isinstance(d, dict) else d): int(d.get('count', d.get('hits', 1)) if isinstance(d, dict) else 1)
+                        for d in doms
+                    }
+                else:
+                    knowledge_scores['detected_tech_domains'] = {}
         # Keep only dict-shaped entries — malformed items must not 500 the endpoint
         skill_matches = [m for m in skill_matches if isinstance(m, dict)]
         occupation_matches = [m for m in occupation_matches if isinstance(m, dict)]
