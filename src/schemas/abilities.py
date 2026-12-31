@@ -211,7 +211,7 @@ class AbilitiesAssessmentSummary(BaseModel):
     assessment_name: str
     status: str
     quiz_type: QuizTypeEnum
-    domain: CognitiveDomainEnum
+    domain: str  # a cognitive domain, or 'attitude' for the questionnaire
     normalized_score: Optional[float]
     confidence_score: Optional[float]
     created_at: datetime

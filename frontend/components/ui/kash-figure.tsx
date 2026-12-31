@@ -2,14 +2,15 @@ export interface KashFigureScores {
   knowledge: number;
   attitude: number;
   skills: number;
-  experience: number;
+  habits: number;
 }
 
 const QUADRANTS = [
-  { key: 'attitude', label: 'Attitude', start: 180, fill: '#A78BFA' },
-  { key: 'knowledge', label: 'Connaissances', start: 270, fill: '#34D399' },
-  { key: 'skills', label: 'Compétences', start: 0, fill: '#F59E0B' },
-  { key: 'experience', label: 'Expérience', start: 90, fill: '#7CB2F5' },
+  // Sens de lecture K, A puis S, H : la même disposition que la grille des scores.
+  { key: 'knowledge', label: 'Knowledge', start: 180, fill: '#34D399' },
+  { key: 'attitude', label: 'Attitude', start: 270, fill: '#A78BFA' },
+  { key: 'skills', label: 'Skills', start: 90, fill: '#F59E0B' },
+  { key: 'habits', label: 'Habits', start: 0, fill: '#7CB2F5' },
 ] as const;
 
 const R = 120;
@@ -31,8 +32,8 @@ function quarter(start: number, r: number, gap = 3) {
 export function KashFigure({ scores, className }: { scores?: KashFigureScores; className?: string }) {
   const description = scores
     ? QUADRANTS.map((q) => `${q.label} ${Math.round(scores[q.key])} sur 100`).join(', ')
-    : 'Les quatre dimensions du bilan : attitude, connaissances, compétences, expérience';
-  const preview: KashFigureScores = { attitude: 74, knowledge: 92, skills: 60, experience: 42 };
+    : 'Les quatre dimensions du bilan : Knowledge, Attitude, Skills, Habits';
+  const preview: KashFigureScores = { knowledge: 92, attitude: 74, skills: 60, habits: 42 };
   const values = scores ?? preview;
 
   return (

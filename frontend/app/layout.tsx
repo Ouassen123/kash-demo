@@ -16,7 +16,7 @@ const jetBrains = JetBrains_Mono({ subsets: ['latin'], variable: '--font-mono', 
 export const metadata: Metadata = {
   title: 'KASH, ton bilan professionnel',
   description:
-    'Un bilan en quatre étapes pour connaître tes forces : attitude, connaissances, entretien et compétences.',
+    'Un bilan en quatre étapes pour connaître tes forces : Knowledge, Attitude, Skills et Habits.',
 };
 
 export const viewport: Viewport = { themeColor: '#1E3A8A' };

@@ -4,6 +4,9 @@ import { Camera, Mic, Square } from 'lucide-react';
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import type { ForwardedRef } from 'react';
 
+import { mediaConstraints, mediaErrorMessage } from '@/lib/media';
+import type { MediaChoice } from '@/lib/media';
+
 export interface WebcamAudioRecorderProps {
   onCaptureComplete: (audioBase64: string, videoFramesBase64: string[], transcript: string) => void;
   onTranscriptChange?: (transcript: string) => void;
@@ -12,11 +15,15 @@ export interface WebcamAudioRecorderProps {
   snapshotIntervalMs?: number;
   className?: string;
   title?: string;
+  /** Appareils choisis pendant l'essai caméra. */
+  devices?: MediaChoice;
 }
 
 export interface WebcamAudioRecorderHandle {
   stopRecording: () => void;
   resetTranscript: () => void;
+  /** Vrai tant qu'un enregistrement n'a pas encore été remis via `onCaptureComplete`. */
+  hasPendingCapture: () => boolean;
 }
 
 export type FaceTrackingStatus = 'searching' | 'detected' | 'moving' | 'missing' | 'unsupported';
@@ -29,7 +36,7 @@ type SpeechRecognitionLike = {
   continuous: boolean;
   interimResults: boolean;
   lang: string;
-  onresult: ((event: { results: ArrayLike<{ 0: { transcript: string }; isFinal: boolean }> }) => void) | null;
+  onresult: ((event: { resultIndex: number; results: ArrayLike<{ 0: { transcript: string }; isFinal: boolean }> }) => void) | null;
   onerror: ((event: { error?: string }) => void) | null;
   onend: (() => void) | null;
   start: () => void;
@@ -75,6 +82,7 @@ function WebcamAudioRecorderBase({
   onTranscriptChange,
   onRecordingStateChange,
   onFaceDetectionChange,
+  devices,
 }: WebcamAudioRecorderProps, ref: ForwardedRef<WebcamAudioRecorderHandle>) {
   const [isInitializing, setIsInitializing] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
@@ -101,6 +109,11 @@ function WebcamAudioRecorderBase({
   const elapsedTimerRef = useRef<number | null>(null);
   const snapshotTimerRef = useRef<number | null>(null);
   const emitResultRef = useRef(false);
+  // `recorder.onstop` est posé au démarrage : sans cette référence, il appellerait la version de l'époque.
+  const onCaptureCompleteRef = useRef(onCaptureComplete);
+  useEffect(() => {
+    onCaptureCompleteRef.current = onCaptureComplete;
+  }, [onCaptureComplete]);
 
   const formattedTime = useMemo(() => formatDuration(elapsedSeconds), [elapsedSeconds]);
 
@@ -230,10 +243,7 @@ function WebcamAudioRecorderBase({
     audioChunksRef.current = [];
     videoFramesRef.current = [];
     transcriptRef.current = '';
-    currentTranscriptRef.current = '';
     lastFaceCenterRef.current = null;
-    setLiveTranscript('');
-    onTranscriptChange?.('');
     setCapturedFrameCount(0);
     setElapsedSeconds(0);
     clearTimers();
@@ -251,8 +261,8 @@ function WebcamAudioRecorderBase({
     audioMimeTypeRef.current = '';
     const audioBlob = new Blob(chunks, { type: mimeType });
     const audioBase64 = await blobToBase64(audioBlob);
-    onCaptureComplete(audioBase64, frames, transcript);
-  }, [clearTimers, detachStream, onCaptureComplete, onTranscriptChange]);
+    onCaptureCompleteRef.current(audioBase64, frames, transcript);
+  }, [clearTimers, detachStream]);
 
   const stopRecording = useCallback(() => {
     if (!isRecording) return;
@@ -275,6 +285,11 @@ function WebcamAudioRecorderBase({
       try {
         if (!recognition) {
           recorder.stop();
+        } else {
+          // La reconnaissance vocale a pu déjà s'arrêter (réseau, accès refusé) : `onend` ne viendrait jamais.
+          window.setTimeout(() => {
+            if (recorder.state !== 'inactive') recorder.stop();
+          }, 1500);
         }
       } catch (err) {
         emitResultRef.current = false;
@@ -291,6 +306,7 @@ function WebcamAudioRecorderBase({
   useImperativeHandle(ref, () => ({
     stopRecording,
     resetTranscript,
+    hasPendingCapture: () => recorderRef.current !== null,
   }));
 
   const startRecording = useCallback(async () => {
@@ -308,7 +324,7 @@ function WebcamAudioRecorderBase({
         throw new Error('MediaRecorder n’est pas disponible dans ce navigateur.');
       }
 
-      const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+      const stream = await navigator.mediaDevices.getUserMedia(mediaConstraints(devices));
       streamRef.current = stream;
 
       const video = videoRef.current;
@@ -339,7 +355,6 @@ function WebcamAudioRecorderBase({
       speechRecognitionRef.current = recognition;
       recognitionStopRequestedRef.current = false;
       transcriptRef.current = '';
-      resetTranscript();
 
       audioChunksRef.current = [];
       videoFramesRef.current = [];
@@ -373,7 +388,8 @@ function WebcamAudioRecorderBase({
         recognition.onresult = (event) => {
           let finalTranscript = '';
           let interimTranscript = '';
-          Array.from(event.results).forEach((result) => {
+          // `results` contient toute la session : sans `resultIndex`, chaque phrase serait recomptée.
+          Array.from(event.results).slice(event.resultIndex).forEach((result) => {
             const transcript = result[0]?.transcript ?? '';
             if (result.isFinal) {
               finalTranscript += `${transcript} `;
@@ -443,16 +459,15 @@ function WebcamAudioRecorderBase({
       videoFramesRef.current = [];
       transcriptRef.current = '';
       lastFaceCenterRef.current = null;
-      resetTranscript();
       setCapturedFrameCount(0);
       syncRecordingState(false);
       syncFaceTrackingStatus('searching');
       setElapsedSeconds(0);
-      setError(captureError instanceof Error ? captureError.message : 'Impossible de démarrer l’entretien');
+      setError(mediaErrorMessage(captureError));
     } finally {
       setIsInitializing(false);
     }
-  }, [captureFrame, clearTimers, detectFacePresence, detachStream, finalizeCapture, isInitializing, isRecording, onTranscriptChange, resetTranscript, snapshotIntervalMs, syncFaceTrackingStatus, syncRecordingState, syncTranscript]);
+  }, [captureFrame, clearTimers, detectFacePresence, detachStream, devices, finalizeCapture, isInitializing, isRecording, onTranscriptChange, snapshotIntervalMs, syncFaceTrackingStatus, syncRecordingState]);
 
   useEffect(() => {
     return () => {
@@ -494,7 +509,7 @@ function WebcamAudioRecorderBase({
         {!isRecording && !isInitializing && (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 px-6 text-center text-white">
             <Camera className="h-9 w-9" aria-hidden />
-            <p>Ton navigateur va demander l’accès à la caméra et au micro.</p>
+            <p>{devices ? 'Lis la question, puis démarre quand tu es prêt.' : 'Ton navigateur va demander l’accès à la caméra et au micro.'}</p>
           </div>
         )}
         {isRecording && (

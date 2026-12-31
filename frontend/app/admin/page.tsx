@@ -27,6 +27,7 @@ interface Candidate {
   knowledge_score: number;
   abilities_score: number;
   skills_score: number;
+  habits_score: number;
   total_assessments: number;
   last_assessment_at: string | null;
   created_at: string;
@@ -376,6 +377,7 @@ export default function AdminPage() {
                     <th className="text-center px-3 py-2">K</th>
                     <th className="text-center px-3 py-2">A</th>
                     <th className="text-center px-3 py-2">S</th>
+                    <th className="text-center px-3 py-2">H</th>
                     <th className="text-center px-3 py-2">Tests</th>
                     <th className="text-center px-3 py-2">Statut</th>
                     <th className="text-center px-3 py-2">Actions</th>
@@ -383,9 +385,9 @@ export default function AdminPage() {
                 </thead>
                 <tbody>
                   {fetching ? (
-                    <tr><td colSpan={8} className="text-center py-8 text-ink-faint">Chargement...</td></tr>
+                    <tr><td colSpan={9} className="text-center py-8 text-ink-faint">Chargement...</td></tr>
                   ) : filtered.length === 0 ? (
-                    <tr><td colSpan={8} className="text-center py-8 text-ink-faint">Aucun candidat trouvé</td></tr>
+                    <tr><td colSpan={9} className="text-center py-8 text-ink-faint">Aucun candidat trouvé</td></tr>
                   ) : filtered.map((c) => (
                     <tr
                       key={c.id}
@@ -400,6 +402,7 @@ export default function AdminPage() {
                       <td className="text-center px-3 text-ink-faint">{Math.round(c.knowledge_score)}</td>
                       <td className="text-center px-3 text-ink-faint">{Math.round(c.abilities_score)}</td>
                       <td className="text-center px-3 text-ink-faint">{Math.round(c.skills_score)}</td>
+                      <td className="text-center px-3 text-ink-faint">{Math.round(c.habits_score)}</td>
                       <td className="text-center px-3 text-ink-faint">{c.total_assessments}</td>
                       <td className="text-center px-3">
                         <span className={`rounded-full px-2 py-0.5 text-xs ${c.is_active ? 'bg-positive-tint text-positive' : 'bg-danger-tint text-danger'}`}>
@@ -467,6 +470,7 @@ export default function AdminPage() {
                     { l: 'Knowledge', v: selected.knowledge_score },
                     { l: 'Attitude', v: selected.abilities_score },
                     { l: 'Skills', v: selected.skills_score },
+                    { l: 'Habits', v: selected.habits_score },
                   ].map(({ l, v }) => (
                     <div key={l} className="rounded-lg bg-sunken border border-line p-3">
                       <p className="text-xs text-ink-faint">{l}</p>

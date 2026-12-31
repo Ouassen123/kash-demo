@@ -18,7 +18,7 @@ const LEVELS = { high: 'Élevée', medium: 'Moyenne', low: 'Faible' };
 const STRESS = { low: 'Faible', moderate: 'Modéré', high: 'Élevé' };
 const VERDICTS = { recommended: 'Favorable', borderline: 'À confirmer', not_recommended: 'À retravailler' };
 
-export function HabitsResultsView({ analysis }: { analysis: HabitsInterviewAnalysisResponse }) {
+export function HabitsResultsView({ analysis, showScore = true }: { analysis: HabitsInterviewAnalysisResponse; showScore?: boolean }) {
   const profile = analysis.behavioral_profile;
   const voice = analysis.voice_metrics;
   const attention = analysis.attention_summary;
@@ -47,12 +47,14 @@ export function HabitsResultsView({ analysis }: { analysis: HabitsInterviewAnaly
   return (
     <div className="space-y-8">
       <div>
-        <p>
-          <span className="label block">Score de l’entretien</span>
-          <span className="figure mt-1 inline-block text-5xl">{Math.round(analysis.composite_score)}</span>
-          <span className="ml-2 text-ink-faint">/ 100</span>
-        </p>
-        <div className="mt-6">
+        {showScore && (
+          <p className="mb-6">
+            <span className="label block">Score Habits</span>
+            <span className="figure mt-1 inline-block text-5xl">{Math.round(analysis.composite_score)}</span>
+            <span className="ml-2 text-ink-faint">/ 100</span>
+          </p>
+        )}
+        <div>
           <BarList
             tone="habits"
             empty=""

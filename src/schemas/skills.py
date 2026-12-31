@@ -11,6 +11,8 @@ class SourceTypeEnum(str, Enum):
     GITHUB = "github"
     UPLOAD = "upload"
     URL = "url"
+    PRACTICAL = "practical"
+    CODING_GAME = "coding_game"
 
 
 class ProficiencyLevelEnum(str, Enum):

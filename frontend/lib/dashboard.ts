@@ -10,10 +10,10 @@ import {
 } from './types';
 
 const domainLabels: Record<string, string> = {
-  knowledge: 'Connaissances',
+  knowledge: 'Knowledge',
   abilities: 'Attitude',
-  skills: 'Compétences',
-  experience: 'Expérience',
+  skills: 'Skills',
+  habits: 'Habits',
 };
 
 export const stageTaglines: Record<string, string> = {
@@ -60,15 +60,17 @@ function buildDomainScores(profile: IntelligenceProfile): DomainScore[] {
     trendLookup.set('knowledge', latest.knowledge_score - previous.knowledge_score);
     trendLookup.set('abilities', latest.abilities_score - previous.abilities_score);
     trendLookup.set('skills', latest.skills_score - previous.skills_score);
-    trendLookup.set('experience', latest.experience_score - previous.experience_score);
+    if (latest.habits_score != null && previous.habits_score != null) {
+      trendLookup.set('habits', latest.habits_score - previous.habits_score);
+    }
   }
 
   const confidence = profile.confidence ?? 0.5;
 
-  return (['knowledge', 'abilities', 'skills', 'experience'] as const).map((key) => ({
+  return (['knowledge', 'abilities', 'skills', 'habits'] as const).map((key) => ({
     key,
     label: domainLabels[key],
-    score: current[key],
+    score: current[key] ?? null,
     confidence,
     trend: trendLookup.get(key) ?? 0,
   }));
@@ -111,7 +113,7 @@ function deriveRecommendations(profile: IntelligenceProfile, skills?: SkillsProf
   });
 
   skills?.recommendations?.forEach((rec) => {
-    items.push({ text: rec, source: 'Compétences', priority: 'medium' });
+    items.push({ text: rec, source: 'Skills', priority: 'medium' });
   });
 
   return items.slice(0, 5);

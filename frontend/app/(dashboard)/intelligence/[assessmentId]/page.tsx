@@ -88,10 +88,10 @@ export default function AssessmentDetailPage({ params }: { params: { assessmentI
           <BarList
             empty=""
             items={[
-              { name: 'Connaissances', value: score.knowledge_score, unit: '' },
+              { name: 'Knowledge', value: score.knowledge_score, unit: '' },
               { name: 'Attitude', value: score.abilities_score, unit: '' },
-              { name: 'Compétences', value: score.skills_score, unit: '' },
-              { name: 'Expérience', value: score.experience_score, unit: '' },
+              { name: 'Skills', value: score.skills_score, unit: '' },
+              ...(score.habits_score != null ? [{ name: 'Habits', value: score.habits_score, unit: '' }] : []),
             ]}
           />
         </Panel>
@@ -118,7 +118,7 @@ export default function AssessmentDetailPage({ params }: { params: { assessmentI
                 className="row flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 first:border-t-0 first:pt-0 last:pb-0"
               >
                 <span>
-                  <span className="font-medium">{impact.assessment_name}</span>
+                  <span className="font-medium">{label(impact.assessment_name)}</span>
                   <span className="ml-3 text-sm text-ink-faint">{label(impact.assessment_type)}</span>
                 </span>
                 <span className="text-sm text-ink-soft">

@@ -6,7 +6,7 @@ import { AssessmentActivityTimeline } from '@/components/dashboard/assessment-ac
 import { RecommendationsPanel } from '@/components/dashboard/recommendations-panel';
 import { StartHero } from '@/components/dashboard/start-hero';
 import { LoadError, PageSkeleton } from '@/components/ui/deep-dive';
-import { AttitudeIcon, ExperienceIcon, KnowledgeIcon, SkillsIcon } from '@/components/ui/icons';
+import { AttitudeIcon, HabitsIcon, KnowledgeIcon, SkillsIcon } from '@/components/ui/icons';
 import { KashFigure } from '@/components/ui/kash-figure';
 import { Meter } from '@/components/ui/meter';
 import { ScoreTrend } from '@/components/ui/score-trend';
@@ -19,12 +19,12 @@ import { useResource } from '@/lib/use-resource';
 
 const DOMAINS: Record<
   DomainScore['key'],
-  { icon: typeof SkillsIcon; tone: 'knowledge' | 'abilities' | 'skills' | 'habits'; tile: string; href?: string }
+  { icon: typeof SkillsIcon; tone: 'knowledge' | 'abilities' | 'skills' | 'habits'; tile: string; href: string }
 > = {
   knowledge: { icon: KnowledgeIcon, tone: 'knowledge', tile: 'bg-knowledge-tint text-knowledge', href: '/knowledge/deep-dive' },
   abilities: { icon: AttitudeIcon, tone: 'abilities', tile: 'bg-abilities-tint text-abilities', href: '/abilities/deep-dive' },
   skills: { icon: SkillsIcon, tone: 'skills', tile: 'bg-skills-tint text-skills', href: '/skills/deep-dive' },
-  experience: { icon: ExperienceIcon, tone: 'habits', tile: 'bg-habits-tint text-habits' },
+  habits: { icon: HabitsIcon, tone: 'habits', tile: 'bg-habits-tint text-habits', href: '/habits/deep-dive' },
 };
 
 function trendText(trend: number) {
@@ -71,7 +71,7 @@ export default function DashboardPage() {
             </div>
           </div>
           <KashFigure
-            scores={{ knowledge: score.knowledge, attitude: score.abilities, skills: score.skills, experience: score.experience }}
+            scores={{ knowledge: score.knowledge, attitude: score.abilities, skills: score.skills, habits: score.habits ?? 0 }}
             className="mx-auto w-56 sm:w-64 md:w-80"
           />
         </div>
@@ -93,18 +93,16 @@ export default function DashboardPage() {
                   <div className="min-w-0 flex-1">
                     <div className="flex items-baseline justify-between gap-3">
                       <h3 className="font-semibold">{domain.label}</h3>
-                      <span className="figure text-2xl">{Math.round(domain.score)}</span>
+                      <span className="figure text-2xl">{domain.score === null ? '—' : Math.round(domain.score)}</span>
                     </div>
                     <div className="mt-2">
-                      <Meter value={domain.score} label={domain.label} tone={tone} />
+                      <Meter value={domain.score ?? 0} label={domain.label} tone={tone} />
                     </div>
                     <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 text-sm">
-                      <span className="text-ink-faint">{trendText(domain.trend)}</span>
-                      {href && (
-                        <Link href={href} className="link inline-flex min-h-[44px] items-center" aria-label={`Détail : ${domain.label}`}>
-                          Voir le détail
-                        </Link>
-                      )}
+                      <span className="text-ink-faint">{domain.score === null ? 'Pas encore évalué' : trendText(domain.trend)}</span>
+                      <Link href={href} className="link inline-flex min-h-[44px] items-center" aria-label={`Détail : ${domain.label}`}>
+                        Voir le détail
+                      </Link>
                     </div>
                   </div>
                 </li>

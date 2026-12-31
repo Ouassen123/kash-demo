@@ -1,13 +1,13 @@
 import Link from 'next/link';
 
-import { AttitudeIcon, InterviewIcon, KnowledgeIcon, SkillsIcon } from '@/components/ui/icons';
+import { AttitudeIcon, HabitsIcon, KnowledgeIcon, SkillsIcon } from '@/components/ui/icons';
 import { KashFigure } from '@/components/ui/kash-figure';
 
 const STEPS = [
-  { icon: AttitudeIcon, tile: 'bg-abilities-tint text-abilities', title: 'Attitude', text: '20 affirmations à noter de 1 à 5.' },
-  { icon: KnowledgeIcon, tile: 'bg-knowledge-tint text-knowledge', title: 'Connaissances', text: 'Ton CV en PDF, DOCX ou TXT.' },
-  { icon: InterviewIcon, tile: 'bg-habits-tint text-habits', title: 'Entretien', text: '3 questions à l’oral, face à la caméra.' },
-  { icon: SkillsIcon, tile: 'bg-skills-tint text-skills', title: 'Compétences', text: 'Un cas pratique adapté à ta filière.' },
+  { icon: KnowledgeIcon, tile: 'bg-knowledge-tint text-knowledge', title: 'Knowledge', text: 'Tes connaissances, à partir de ton CV en PDF, DOCX ou TXT.' },
+  { icon: AttitudeIcon, tile: 'bg-abilities-tint text-abilities', title: 'Attitude', text: 'Ta façon d’être, en 20 affirmations à noter de 1 à 5.' },
+  { icon: SkillsIcon, tile: 'bg-skills-tint text-skills', title: 'Skills', text: 'Ce que tu sais faire, sur un cas pratique de ta filière.' },
+  { icon: HabitsIcon, tile: 'bg-habits-tint text-habits', title: 'Habits', text: 'Tes habitudes, dans un entretien de 3 questions face à la caméra.' },
 ];
 
 /** Premier écran sans résultats : une promesse, une action, ce qu'il faut préparer. */

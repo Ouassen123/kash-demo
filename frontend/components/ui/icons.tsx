@@ -30,7 +30,7 @@ export const AttitudeIcon = (p: IconProps) => (
   </Base>
 );
 
-/** Connaissances : une page de CV. */
+/** Knowledge : une page de CV. */
 export const KnowledgeIcon = (p: IconProps) => (
   <Base {...p}>
     <path d="M6 3.5h8l4 4v13H6z" />
@@ -39,27 +39,19 @@ export const KnowledgeIcon = (p: IconProps) => (
   </Base>
 );
 
-/** Entretien : une bulle et une voix. */
-export const InterviewIcon = (p: IconProps) => (
+/** Habits : une bulle et une voix, celles de l'entretien. */
+export const HabitsIcon = (p: IconProps) => (
   <Base {...p}>
     <path d="M4 5h16v11h-8l-4.5 4v-4H4z" />
     <path d="M9 9.5v2M12 8v5M15 9.5v2" strokeWidth={2.25} />
   </Base>
 );
 
-/** Compétences : des pièces qui s'assemblent. */
+/** Skills : des pièces qui s'assemblent. */
 export const SkillsIcon = (p: IconProps) => (
   <Base {...p}>
     <path d="M4 13h7v7H4zM13 13h7v7h-7z" />
     <path d="M8.5 4h7v7h-7z" fill="currentColor" />
-  </Base>
-);
-
-/** Expérience : des paliers. */
-export const ExperienceIcon = (p: IconProps) => (
-  <Base {...p}>
-    <path d="M4 20v-5h5.5v-5H15V5h5v15z" />
-    <path d="M15 10h5v10h-5z" fill="currentColor" stroke="none" />
   </Base>
 );
 

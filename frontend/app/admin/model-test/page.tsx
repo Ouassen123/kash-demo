@@ -348,8 +348,8 @@ function ResultDataDisplay({ data }: { data: any }) {
       {data.kash_score && typeof data.kash_score === 'object' && (
         <div>
           <p className="text-xs text-brand mb-2">KASH Score</p>
-          <div className="grid gap-2 sm:grid-cols-4">
-            {(['knowledge_score', 'abilities_score', 'skills_score', 'overall_score'] as const).map((k) => {
+          <div className="grid gap-2 sm:grid-cols-5">
+            {(['knowledge_score', 'abilities_score', 'skills_score', 'habits_score', 'overall_score'] as const).map((k) => {
               const v = data.kash_score[k];
               return v !== undefined && (
                 <div key={k} className="panel p-3 text-center">
@@ -1291,6 +1291,7 @@ function PsychometricTester() {
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({
           responses: Object.entries(responses).map(([question_id, answer]) => ({ question_id, answer })),
+          save: false,
         }),
       });
       const data = await res.json();
@@ -1456,6 +1457,7 @@ function PracticalTester() {
         body: JSON.stringify({
           challenge_id: selectedChallenge.id,
           answers,
+          save: false,
         }),
       });
       const data = await res.json();

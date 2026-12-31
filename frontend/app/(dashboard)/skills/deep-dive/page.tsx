@@ -16,7 +16,7 @@ export default function SkillsDeepDivePage() {
       <main className="page">
         <EmptyResults
           title="Tes compétences ne sont pas encore évaluées"
-          body="La dernière étape du bilan te propose un cas pratique adapté à ta filière. Tes résultats détaillés s’afficheront ici."
+          body="L’étape Skills du bilan te propose un cas pratique adapté à ta filière. Tes résultats détaillés s’afficheront ici."
         />
       </main>
     );
@@ -28,7 +28,7 @@ export default function SkillsDeepDivePage() {
   return (
     <main className="page">
       <DeepDiveHeader
-        title="Compétences"
+        title="Skills"
         intro="Ce que tu sais faire, mesuré sur tes projets et tes cas pratiques."
         score={view.hero.averageScore}
         scoreLabel="Score moyen"

@@ -7,6 +7,7 @@ import type {
   AttitudeProfile,
   HabitsInterviewAnalysisResponse,
   HabitsInterviewRequest,
+  HabitsProfile,
   KnowledgeUploadAssessmentResponse,
   SkillsUploadAssessmentResponse,
   CodingChallengeSummary,
@@ -170,6 +171,10 @@ export async function analyzeHabitsInterview(payload: HabitsInterviewRequest) {
     method: 'POST',
     body: JSON.stringify(payload),
   });
+}
+
+export async function fetchHabitsProfile() {
+  return request<HabitsProfile>('/habits/profile');
 }
 
 export async function generateIntelligenceAssessment(payload?: { industry?: string; career_goals?: string[] }) {

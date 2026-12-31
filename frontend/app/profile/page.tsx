@@ -22,6 +22,7 @@ interface Scores {
   knowledge: number;
   abilities: number;
   skills: number;
+  habits: number | null;
   overall: number;
 }
 
@@ -57,6 +58,7 @@ export default function ProfilePage() {
         knowledge: Math.round(s.knowledge ?? 0),
         abilities: Math.round(s.abilities ?? 0),
         skills: Math.round(s.skills ?? 0),
+        habits: typeof s.habits === 'number' ? Math.round(s.habits) : null,
         overall: Math.round(s.overall ?? 0),
       });
     }).catch(() => {});
@@ -113,17 +115,18 @@ export default function ProfilePage() {
           <dl className="mt-5 space-y-4">
             {(
               [
-                ['Connaissances', scores.knowledge, 'knowledge'],
+                ['Knowledge', scores.knowledge, 'knowledge'],
                 ['Attitude', scores.abilities, 'abilities'],
-                ['Compétences', scores.skills, 'skills'],
+                ['Skills', scores.skills, 'skills'],
+                ['Habits', scores.habits, 'habits'],
               ] as const
             ).map(([title, value, tone]) => (
               <div key={title}>
                 <div className="mb-1.5 flex justify-between">
                   <dt>{title}</dt>
-                  <dd className="font-semibold tabular-nums">{value}</dd>
+                  <dd className="font-semibold tabular-nums">{value ?? 'Pas encore évalué'}</dd>
                 </div>
-                <Meter value={value} label={title} tone={tone} />
+                <Meter value={value ?? 0} label={title} tone={tone} />
               </div>
             ))}
           </dl>

@@ -4,7 +4,7 @@ import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 're
 import type { ReactNode, RefObject } from 'react';
 import { Check, ChevronDown } from 'lucide-react';
 
-import { AttitudeIcon, InterviewIcon, KnowledgeIcon, SkillsIcon } from '@/components/ui/icons';
+import { AttitudeIcon, HabitsIcon, KnowledgeIcon, SkillsIcon } from '@/components/ui/icons';
 import { Meter } from '@/components/ui/meter';
 import { AssistantPopup } from '@/components/onboarding/assistant-popup';
 import { TagList } from '@/components/results/panels';
@@ -21,6 +21,8 @@ import type {
   HabitsInterviewAnalysisResponse,
   HabitsInterviewAnswer,
 } from '@/lib/types';
+import type { MediaChoice } from '@/lib/media';
+import { CameraCheck } from './camera-check';
 import { WebcamAudioRecorder } from './WebcamAudioRecorder';
 import type { WebcamAudioRecorderHandle } from './WebcamAudioRecorder';
 import { HabitsResultsView } from './HabitsResultsView';
@@ -143,8 +145,10 @@ export function KashJourneyRunner() {
   const [psyResult, setPsyResult] = useState<any | null>(null);
   const [psyError, setPsyError] = useState<string | null>(null);
 
-  const knowledgeSectionRef = useRef<HTMLElement | null>(null);
+  const attitudeSectionRef = useRef<HTMLElement | null>(null);
   const skillsSectionRef = useRef<HTMLElement | null>(null);
+  const habitsSectionRef = useRef<HTMLElement | null>(null);
+  const scrollToSection = (section: RefObject<HTMLElement>) => section.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
   const loadPsychometricQuestions = useCallback(async () => {
     setPsyLoading(true);
@@ -171,15 +175,15 @@ export function KashJourneyRunner() {
   const [openSteps, setOpenSteps] = useState<Record<number, boolean>>({ 1: true });
   const toggleStep = (step: number) => setOpenSteps((prev) => ({ ...prev, [step]: !prev[step] }));
   useEffect(() => {
-    const unlocked = [attitudeDone && 2, knowledgeDone && 3, interviewDone && 4].filter(Boolean) as number[];
+    const unlocked = [knowledgeDone && 2, attitudeDone && 3, skillsDone && 4].filter(Boolean) as number[];
     if (!unlocked.length) return;
     setOpenSteps((prev) => unlocked.reduce((next, step) => ({ ...next, [step]: true }), prev));
-  }, [attitudeDone, knowledgeDone, interviewDone]);
+  }, [knowledgeDone, attitudeDone, skillsDone]);
 
-  // Auto-scroll to Knowledge section when abilities done
+  // Attitude n'affiche qu'un score : on passe directement à Skills. Les autres étapes ont un résultat à lire.
   useEffect(() => {
-    if (attitudeDone && knowledgeSectionRef.current) {
-      setTimeout(() => knowledgeSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 300);
+    if (attitudeDone && skillsSectionRef.current) {
+      setTimeout(() => skillsSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 300);
     }
   }, [attitudeDone]);
 
@@ -226,9 +230,13 @@ export function KashJourneyRunner() {
     setPsyError(null);
     try {
       const responses = Object.entries(psyAnswers).map(([qid, answer]) => ({ question_id: qid, answer }));
+      const token = localStorage.getItem('kash_token');
       const res = await fetch(`${API_BASE_URL}/habits/psychometric/submit`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
         body: JSON.stringify({ responses }),
       });
       const data = await res.json();
@@ -236,7 +244,7 @@ export function KashJourneyRunner() {
         setPsyResult(data);
         setAttitudeDone(true);
       } else {
-        setPsyError(data.detail ?? 'L’envoi de tes réponses a échoué. Réessaie.');
+        setPsyError(typeof data.detail === 'string' ? data.detail : 'L’envoi de tes réponses a échoué. Réessaie.');
       }
     } catch (err) {
       setPsyError(err instanceof Error ? err.message : 'L’envoi de tes réponses a échoué. Réessaie.');
@@ -268,6 +276,8 @@ export function KashJourneyRunner() {
   const [browserAttentionEvents, setBrowserAttentionEvents] = useState<BrowserAttentionEvent[]>([]);
   const [currentInterviewDraft, setCurrentInterviewDraft] = useState('');
   const interviewRecorderRef = useRef<WebcamAudioRecorderHandle | null>(null);
+  // Renseigné une fois l'essai caméra réussi ; les questions s'affichent alors.
+  const [mediaChoice, setMediaChoice] = useState<MediaChoice | null>(null);
   const [pendingFinalAnalysis, setPendingFinalAnalysis] = useState(false);
   const pendingFinalResponsesRef = useRef<InterviewQuestionState[] | null>(null);
   const [interviewRecorderRunning, setInterviewRecorderRunning] = useState(false);
@@ -291,7 +301,7 @@ export function KashJourneyRunner() {
 
   const currentInterviewQuestion = interviewQuestions[currentInterviewIndex] ?? null;
   const currentInterviewResponse = interviewResponses[currentInterviewIndex] ?? null;
-  const completedCount = [attitudeDone, knowledgeDone, interviewDone, skillsDone].filter(Boolean).length;
+  const completedCount = [knowledgeDone, attitudeDone, skillsDone, interviewDone].filter(Boolean).length;
   const allDone = completedCount === 4;
   const currentInterviewTranscript = currentInterviewDraft.trim();
   const currentInterviewWordCount = currentInterviewTranscript ? currentInterviewTranscript.split(/\s+/).filter(Boolean).length : 0;
@@ -386,14 +396,20 @@ export function KashJourneyRunner() {
       return;
     }
 
-    pendingFinalResponsesRef.current = interviewResponses.map((response, index) => (
+    const finalResponses = interviewResponses.map((response, index) => (
       index === currentInterviewIndex
         ? { ...response, answer_text: currentInterviewDraft.trim() }
         : response
     ));
+    // Déjà en pause : tout l'enregistrement est là, rien d'autre ne déclenchera l'analyse.
+    if (!interviewRecorderRef.current?.hasPendingCapture()) {
+      void submitHabitsInterview(finalResponses);
+      return;
+    }
+    pendingFinalResponsesRef.current = finalResponses;
     setPendingFinalAnalysis(true);
     interviewRecorderRef.current?.stopRecording();
-  }, [currentInterviewDraft, currentInterviewIndex, currentInterviewQuestion, currentInterviewResponse, interviewReady, interviewResponses, updateCurrentInterviewResponse]);
+  }, [currentInterviewDraft, currentInterviewIndex, currentInterviewQuestion, currentInterviewResponse, interviewReady, interviewResponses, submitHabitsInterview, updateCurrentInterviewResponse]);
 
   async function handleUploadCv(e: FormEvent) {
     e.preventDefault();
@@ -496,6 +512,10 @@ export function KashJourneyRunner() {
         }),
       });
       const data = await res.json();
+      if (!res.ok) {
+        setError(typeof data.detail === 'string' ? data.detail : 'L’envoi du cas pratique a échoué. Réessaie.');
+        return;
+      }
       setPracticalResult(data);
       if (data.passed === data.total) {
         setSkillsDone(true);
@@ -532,13 +552,63 @@ export function KashJourneyRunner() {
 
       <Step
         number={1}
+        title="Knowledge"
+        summary="Tes connaissances, à partir de ton CV"
+        icon={KnowledgeIcon}
+        tile="bg-knowledge-tint text-knowledge"
+        done={knowledgeDone}
+        open={!!openSteps[1]}
+        onToggle={toggleStep}
+      >
+        {knowledgeDone && (
+          <Result title={knowledgeScore !== null ? `Score : ${Math.round(knowledgeScore)} / 100` : 'CV analysé'}>
+            {knowledgeFiliere && (
+              <p>
+                Filière détectée : <strong className="font-semibold">{knowledgeFiliere}</strong>
+              </p>
+            )}
+            {Object.keys(knowledgeTechDomains).length > 0 && (
+              <p>
+                Domaines techniques :{' '}
+                {Object.keys(knowledgeTechDomains)
+                  .map(label)
+                  .join(', ')}
+              </p>
+            )}
+          </Result>
+        )}
+        {knowledgeSkills.length > 0 && (
+          <div className="mt-5">
+            <h3 className="mb-3 font-semibold">{knowledgeSkills.length} compétences trouvées</h3>
+            <TagList items={knowledgeSkills} empty="" />
+          </div>
+        )}
+        {knowledgeDone && (
+          <button type="button" onClick={() => scrollToSection(attitudeSectionRef)} className="btn-primary mt-5">
+            Passer à Attitude
+          </button>
+        )}
+        <form className={`flex flex-col items-start gap-4 ${knowledgeDone ? 'mt-6 border-t border-line pt-5' : ''}`} onSubmit={handleUploadCv}>
+          <label htmlFor="cv" className="font-medium">
+            {knowledgeDone ? 'Envoyer un autre CV' : 'Choisis ton CV'}
+          </label>
+          <input id="cv" type="file" accept=".txt,.pdf,.docx" onChange={(e) => setCvFile(e.target.files?.[0] ?? null)} />
+          <button type="submit" disabled={!cvFile || loadingStep === 'knowledge'} className={knowledgeDone ? 'btn-secondary' : 'btn-primary'}>
+            {loadingStep === 'knowledge' ? 'Analyse en cours…' : 'Analyser mon CV'}
+          </button>
+        </form>
+      </Step>
+
+      <Step
+        number={2}
         title="Attitude"
-        summary="20 affirmations à noter de 1 à 5"
+        summary="Ta façon d’être, en 20 affirmations à noter de 1 à 5"
         icon={AttitudeIcon}
         tile="bg-abilities-tint text-abilities"
         done={attitudeDone}
-        open={!!openSteps[1]}
+        open={!!openSteps[2]}
         onToggle={toggleStep}
+        sectionRef={attitudeSectionRef}
       >
         {attitudeDone && psyResult ? (
           <Result title={`Score : ${Math.round(psyResult.overall_habits_score)} / 100`}>Tes réponses sont enregistrées.</Result>
@@ -610,144 +680,21 @@ export function KashJourneyRunner() {
       </Step>
 
       <Step
-        number={2}
-        title="Connaissances"
-        summary="Ton CV en PDF, DOCX ou TXT"
-        icon={KnowledgeIcon}
-        tile="bg-knowledge-tint text-knowledge"
-        done={knowledgeDone}
-        open={!!openSteps[2]}
-        onToggle={toggleStep}
-        sectionRef={knowledgeSectionRef}
-      >
-        {knowledgeDone && (
-          <Result title={knowledgeScore !== null ? `Score : ${Math.round(knowledgeScore)} / 100` : 'CV analysé'}>
-            {knowledgeFiliere && (
-              <p>
-                Filière détectée : <strong className="font-semibold">{knowledgeFiliere}</strong>
-              </p>
-            )}
-            {Object.keys(knowledgeTechDomains).length > 0 && (
-              <p>
-                Domaines techniques :{' '}
-                {Object.keys(knowledgeTechDomains)
-                  .map(label)
-                  .join(', ')}
-              </p>
-            )}
-          </Result>
-        )}
-        {knowledgeSkills.length > 0 && (
-          <div className="mt-5">
-            <h3 className="mb-3 font-semibold">{knowledgeSkills.length} compétences trouvées</h3>
-            <TagList items={knowledgeSkills} empty="" />
-          </div>
-        )}
-        <form className={`flex flex-col items-start gap-4 ${knowledgeDone ? 'mt-6 border-t border-line pt-5' : ''}`} onSubmit={handleUploadCv}>
-          <label htmlFor="cv" className="font-medium">
-            {knowledgeDone ? 'Envoyer un autre CV' : 'Choisis ton CV'}
-          </label>
-          <input id="cv" type="file" accept=".txt,.pdf,.docx" onChange={(e) => setCvFile(e.target.files?.[0] ?? null)} />
-          <button type="submit" disabled={!cvFile || loadingStep === 'knowledge'} className={knowledgeDone ? 'btn-secondary' : 'btn-primary'}>
-            {loadingStep === 'knowledge' ? 'Analyse en cours…' : 'Analyser mon CV'}
-          </button>
-        </form>
-      </Step>
-
-      <Step
         number={3}
-        title="Entretien"
-        summary="3 questions à l’oral, face à la caméra"
-        icon={InterviewIcon}
-        tile="bg-habits-tint text-habits"
-        done={interviewDone}
-        open={!!openSteps[3]}
-        onToggle={toggleStep}
-      >
-        {interviewAnalysisLoading && (
-          <p role="status" className="rounded-lg bg-brand-tint px-4 py-3 text-brand">
-            Analyse de ton entretien en cours…
-          </p>
-        )}
-
-        {!interviewAnalysisLoading && currentInterviewQuestion && currentInterviewResponse && !interviewDone && (
-          <div className="space-y-5">
-            <div>
-              <p className="label">
-                Question {currentInterviewIndex + 1} sur {interviewQuestions.length}
-              </p>
-              <h3 className="mt-1 font-display text-xl font-semibold leading-snug">{currentInterviewQuestion.question_text}</h3>
-            </div>
-
-            {/* Un seul enregistreur, monté pour les trois questions. */}
-            <WebcamAudioRecorder
-              key="continuous-habits-recorder"
-              title="Enregistrement de l’entretien"
-              ref={interviewRecorderRef}
-              onTranscriptChange={handleInterviewTranscriptChange}
-              onRecordingStateChange={handleInterviewRecordingStateChange}
-              onCaptureComplete={handleInterviewCaptureComplete}
-            />
-
-            <div className="rounded-lg bg-sunken p-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h4 className="font-semibold">Ta réponse</h4>
-                <span className={`flex items-center gap-2 text-sm ${voiceDetected ? 'text-positive' : 'text-ink-faint'}`}>
-                  <span className={`h-2 w-2 rounded-full ${voiceDetected ? 'bg-positive' : 'bg-line-strong'}`} aria-hidden />
-                  {voiceDetected ? `Micro actif, ${currentInterviewWordCount} mot${currentInterviewWordCount > 1 ? 's' : ''}` : 'Micro en attente'}
-                </span>
-              </div>
-              <p className={`mt-2 ${currentInterviewTranscript ? '' : 'text-ink-faint'}`}>
-                {currentInterviewTranscript || 'Démarre l’entretien et parle : le texte s’affiche ici avec un léger délai.'}
-              </p>
-            </div>
-
-            <p className="text-sm text-ink-faint">
-              La caméra reste active pendant tout l’entretien, et les changements d’onglet sont pris en compte dans l’analyse
-              {browserAttentionEvents.length > 0 ? ` (${browserAttentionEvents.length} relevé${browserAttentionEvents.length > 1 ? 's' : ''}).` : '.'}
-            </p>
-
-            <button
-              type="button"
-              onClick={handleNextInterviewQuestion}
-              disabled={!interviewReady || interviewAnalysisLoading}
-              className={`${interviewReady ? 'btn-primary' : 'btn-secondary'} w-full sm:w-auto`}
-            >
-              {currentInterviewIndex < interviewQuestions.length - 1 ? 'Question suivante' : 'Terminer l’entretien'}
-            </button>
-          </div>
-        )}
-
-        {interviewAnalysis && (
-          <div className="space-y-6">
-            <HabitsResultsView analysis={interviewAnalysis} />
-            <button
-              type="button"
-              onClick={() => skillsSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
-              className="btn-primary"
-            >
-              Passer aux compétences
-            </button>
-          </div>
-        )}
-      </Step>
-
-      <Step
-        number={4}
-        title="Compétences"
-        summary={knowledgeFiliere ? `Un cas pratique pour ta filière : ${knowledgeFiliere}` : 'Un cas pratique adapté à ta filière'}
+        title="Skills"
+        summary={knowledgeFiliere ? `Ce que tu sais faire, sur un cas pratique : ${knowledgeFiliere}` : 'Ce que tu sais faire, sur un cas pratique'}
         icon={SkillsIcon}
         tile="bg-skills-tint text-skills"
         done={skillsDone}
-        open={!!openSteps[4]}
+        open={!!openSteps[3]}
         onToggle={toggleStep}
         sectionRef={skillsSectionRef}
       >
         {practicalChallenges.length === 0 ? (
           <p className="text-ink-soft">
             {knowledgeDone
-              ? 'Aucun cas pratique n’a pu être chargé pour ta filière. Renvoie ton CV à l’étape 2 pour réessayer.'
-              : 'Envoie d’abord ton CV (étape 2) : le cas pratique dépend de ta filière.'}
+              ? 'Aucun cas pratique n’a pu être chargé pour ta filière. Renvoie ton CV à l’étape 1 pour réessayer.'
+              : 'Envoie d’abord ton CV (étape 1) : le cas pratique dépend de ta filière.'}
           </p>
         ) : (
           <form className="space-y-6" onSubmit={handleSubmitPracticalChallenge}>
@@ -815,9 +762,9 @@ export function KashJourneyRunner() {
                 className={`rounded-lg p-4 ${practicalResult.passed === practicalResult.total ? 'bg-positive-tint text-positive' : 'bg-warning-tint text-warning'}`}
               >
                 <p className="font-semibold">
-                  Score : {Math.round(practicalResult.overall_score * 100)} %, {practicalResult.passed} réponse(s) validée(s) sur {practicalResult.total}
+                  Score : {Math.round(practicalResult.overall_score)} / 100, {practicalResult.passed} réponse(s) validée(s) sur {practicalResult.total}
                 </p>
-                {practicalResult.recommendation && <p className="mt-1">{practicalResult.recommendation}</p>}
+                {practicalResult.recommendation && <p className="mt-1">{label(practicalResult.recommendation)}</p>}
                 <ul className="mt-2 text-sm">
                   {practicalResult.results.map((r: any) => (
                     <li key={r.name}>
@@ -825,11 +772,88 @@ export function KashJourneyRunner() {
                     </li>
                   ))}
                 </ul>
+                {skillsDone && (
+                  <button type="button" onClick={() => scrollToSection(habitsSectionRef)} className="btn-primary mt-4">
+                    Passer à Habits
+                  </button>
+                )}
                 {practicalResult.passed < practicalResult.total && <p className="mt-2">Complète les réponses à revoir, puis renvoie-les.</p>}
               </div>
             )}
           </form>
         )}
+      </Step>
+
+      <Step
+        number={4}
+        title="Habits"
+        summary="Tes habitudes, dans un entretien de 3 questions face à la caméra"
+        icon={HabitsIcon}
+        tile="bg-habits-tint text-habits"
+        done={interviewDone}
+        open={!!openSteps[4]}
+        onToggle={toggleStep}
+        sectionRef={habitsSectionRef}
+      >
+        {interviewAnalysisLoading && (
+          <p role="status" className="rounded-lg bg-brand-tint px-4 py-3 text-brand">
+            Analyse de ton entretien en cours…
+          </p>
+        )}
+
+        {/* Démonté quand l'étape est repliée : la caméra s'éteint avec lui. */}
+        {!interviewDone && !mediaChoice && openSteps[4] && <CameraCheck onReady={setMediaChoice} />}
+
+        {!interviewAnalysisLoading && mediaChoice && currentInterviewQuestion && currentInterviewResponse && !interviewDone && (
+          <div className="space-y-5">
+            <div>
+              <p className="label">
+                Question {currentInterviewIndex + 1} sur {interviewQuestions.length}
+              </p>
+              <h3 className="mt-1 font-display text-xl font-semibold leading-snug">{currentInterviewQuestion.question_text}</h3>
+            </div>
+
+            {/* Un seul enregistreur, monté pour les trois questions. */}
+            <WebcamAudioRecorder
+              key="continuous-habits-recorder"
+              title="Enregistrement de l’entretien"
+              devices={mediaChoice}
+              ref={interviewRecorderRef}
+              onTranscriptChange={handleInterviewTranscriptChange}
+              onRecordingStateChange={handleInterviewRecordingStateChange}
+              onCaptureComplete={handleInterviewCaptureComplete}
+            />
+
+            <div className="rounded-lg bg-sunken p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h4 className="font-semibold">Ta réponse</h4>
+                <span className={`flex items-center gap-2 text-sm ${voiceDetected ? 'text-positive' : 'text-ink-faint'}`}>
+                  <span className={`h-2 w-2 rounded-full ${voiceDetected ? 'bg-positive' : 'bg-line-strong'}`} aria-hidden />
+                  {voiceDetected ? `Micro actif, ${currentInterviewWordCount} mot${currentInterviewWordCount > 1 ? 's' : ''}` : 'Micro en attente'}
+                </span>
+              </div>
+              <p className={`mt-2 ${currentInterviewTranscript ? '' : 'text-ink-faint'}`}>
+                {currentInterviewTranscript || 'Démarre l’entretien et parle : le texte s’affiche ici avec un léger délai.'}
+              </p>
+            </div>
+
+            <p className="text-sm text-ink-faint">
+              La caméra reste active pendant tout l’entretien, et les changements d’onglet sont pris en compte dans l’analyse
+              {browserAttentionEvents.length > 0 ? ` (${browserAttentionEvents.length} relevé${browserAttentionEvents.length > 1 ? 's' : ''}).` : '.'}
+            </p>
+
+            <button
+              type="button"
+              onClick={handleNextInterviewQuestion}
+              disabled={!interviewReady || interviewAnalysisLoading}
+              className={`${interviewReady ? 'btn-primary' : 'btn-secondary'} w-full sm:w-auto`}
+            >
+              {currentInterviewIndex < interviewQuestions.length - 1 ? 'Question suivante' : 'Terminer l’entretien'}
+            </button>
+          </div>
+        )}
+
+        {interviewAnalysis && <HabitsResultsView analysis={interviewAnalysis} />}
       </Step>
 
       {alertBox}

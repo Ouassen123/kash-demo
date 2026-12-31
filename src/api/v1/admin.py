@@ -12,6 +12,7 @@ from src.core.auth import get_current_user
 from src.core.logging import get_logger
 from src.models.user import User
 from src.models.assessment import UserAssessment
+from src.modules.intelligence.kash_scorer import KASHScorer
 from pydantic import BaseModel
 
 router = APIRouter(prefix="/admin", tags=["admin"])
@@ -33,6 +34,7 @@ class CandidateProfile(BaseModel):
     knowledge_score: float
     abilities_score: float
     skills_score: float
+    habits_score: float
     last_assessment_at: Optional[str]
 
 class CandidateUpdate(BaseModel):
@@ -76,20 +78,31 @@ def _build_candidate(user: User, db: Session) -> dict:
 
     total = len(assessments)
     last_at = None
-    kash = abilities = knowledge = skills = 0.0
+    kash = 0.0
+    modules = {'knowledge': [], 'attitude': [], 'skills': [], 'habits': []}
 
     for a in assessments:
-        if a.assessment_type == 'knowledge':
-            knowledge = max(knowledge, float(a.normalized_score or 0))
-        elif a.assessment_type == 'abilities':
-            abilities = max(abilities, float(a.normalized_score or 0))
-        elif a.assessment_type == 'skills':
-            skills = max(skills, float(a.normalized_score or 0))
+        module = 'attitude' if a.assessment_type == 'abilities' else a.assessment_type
+        if module in modules:
+            modules[module].append({
+                'assessment_name': a.assessment_name,
+                'normalized_score': a.normalized_score,
+                'confidence_score': a.confidence_score,
+                'created_at': a.created_at,
+            })
+
+    # Same calculation as the candidate's own results.
+    score = KASHScorer().calculate_comprehensive_score(modules)
 
     if assessments:
         latest = max(assessments, key=lambda x: x.created_at)
         last_at = latest.created_at.isoformat()
-        kash = round((knowledge * 0.3 + abilities * 0.4 + skills * 0.3), 1)
+        results = [a for a in assessments if a.assessment_type == 'intelligence']
+        # The score of the latest KASH result; before the first one, the current module scores.
+        kash = (
+            float(max(results, key=lambda x: x.created_at).normalized_score or 0)
+            if results else score.overall_score
+        )
 
     return {
         "id": str(user.id),
@@ -100,10 +113,11 @@ def _build_candidate(user: User, db: Session) -> dict:
         "created_at": user.created_at.isoformat(),
         "last_login_at": user.last_login_at.isoformat() if user.last_login_at else None,
         "total_assessments": total,
-        "kash_score": kash,
-        "knowledge_score": round(knowledge, 1),
-        "abilities_score": round(abilities, 1),
-        "skills_score": round(skills, 1),
+        "kash_score": round(kash, 1),
+        "knowledge_score": round(score.knowledge_score, 1),
+        "abilities_score": round(score.attitude_score, 1),
+        "skills_score": round(score.skills_score, 1),
+        "habits_score": round(score.habits_score, 1),
         "last_assessment_at": last_at,
     }
 
@@ -132,6 +146,7 @@ async def get_admin_stats(
     ).count()
 
     avg_score_row = db.query(func.avg(UserAssessment.normalized_score)).filter(
+        UserAssessment.assessment_type == 'intelligence',
         UserAssessment.status == 'completed',
         UserAssessment.normalized_score.isnot(None)
     ).scalar()

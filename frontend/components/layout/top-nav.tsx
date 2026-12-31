@@ -11,9 +11,10 @@ import { useAuth } from '@/lib/auth-context';
 const LINKS = [
   { href: '/', label: 'Accueil' },
   { href: '/intelligence/insights', label: 'Résultats' },
+  { href: '/knowledge/deep-dive', label: 'Knowledge' },
   { href: '/abilities/deep-dive', label: 'Attitude' },
-  { href: '/knowledge/deep-dive', label: 'Connaissances' },
-  { href: '/skills/deep-dive', label: 'Compétences' },
+  { href: '/skills/deep-dive', label: 'Skills' },
+  { href: '/habits/deep-dive', label: 'Habits' },
 ];
 
 const menuItem = 'flex min-h-[44px] w-full items-center gap-3 px-4 text-sm text-ink hover:bg-sunken';

@@ -3,13 +3,13 @@
 import { useRef } from 'react';
 import { HelpCircle, X } from 'lucide-react';
 
-import { AttitudeIcon, InterviewIcon, KnowledgeIcon, SkillsIcon } from '@/components/ui/icons';
+import { AttitudeIcon, HabitsIcon, KnowledgeIcon, SkillsIcon } from '@/components/ui/icons';
 
 const TIPS = [
+  { icon: KnowledgeIcon, title: 'Knowledge', text: 'Plus ton CV détaille tes expériences et formations, plus l’analyse est précise.' },
   { icon: AttitudeIcon, title: 'Attitude', text: 'Réponds spontanément : il n’y a pas de bonne réponse.' },
-  { icon: KnowledgeIcon, title: 'Connaissances', text: 'Plus ton CV détaille tes expériences et formations, plus l’analyse est précise.' },
-  { icon: InterviewIcon, title: 'Entretien', text: 'Mets-toi au calme, face à la lumière. Donne un exemple concret à chaque réponse.' },
-  { icon: SkillsIcon, title: 'Compétences', text: 'Explique ton raisonnement, pas seulement le résultat.' },
+  { icon: SkillsIcon, title: 'Skills', text: 'Explique ton raisonnement, pas seulement le résultat.' },
+  { icon: HabitsIcon, title: 'Habits', text: 'Mets-toi au calme, face à la lumière. Donne un exemple concret à chaque réponse.' },
 ];
 
 /**

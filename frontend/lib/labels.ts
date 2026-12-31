@@ -31,11 +31,11 @@ const LABELS: Record<string, string> = {
   creativity: 'Créativité',
   analytical_reasoning: 'Raisonnement analytique',
   verbal_reasoning: 'Raisonnement verbal',
-  knowledge: 'Connaissances',
+  knowledge: 'Knowledge',
   abilities: 'Attitude',
   attitude: 'Attitude',
-  skills: 'Compétences',
-  habits: 'Entretien',
+  skills: 'Skills',
+  habits: 'Habits',
   experience: 'Expérience',
   intelligence: 'Bilan global',
   technology: 'Technologie',
@@ -50,11 +50,23 @@ const LABELS: Record<string, string> = {
   hard: 'Difficile',
   data_analyst: 'Data analyst',
   software_engineer: 'Développement logiciel',
+  excellent: 'Excellent travail.',
+  good: 'Bon travail.',
+  borderline: 'Tu y es presque.',
+  needs_improvement: 'À approfondir.',
+  cv_analysis: 'Analyse du CV',
+  attitude_questionnaire: 'Questionnaire Attitude',
+  practical_case: 'Cas pratique',
+  habits_interview_assessment: 'Entretien filmé',
+  habits_clarity: 'Clarté à l’entretien',
+  habits_relevance: 'Pertinence à l’entretien',
+  habits_confidence: 'Assurance à l’entretien',
+  habits_engagement: 'Engagement à l’entretien',
 };
 
 export function label(value?: string | null): string {
   if (!value) return '—';
-  const known = LABELS[value.toLowerCase()];
+  const known = LABELS[value.toLowerCase().replace(/ /g, '_')];
   if (known) return known;
   const text = value.replace(/_/g, ' ');
   return text.charAt(0).toUpperCase() + text.slice(1);

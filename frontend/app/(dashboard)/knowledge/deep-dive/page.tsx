@@ -29,8 +29,8 @@ export default function KnowledgeDeepDivePage() {
   return (
     <main className="page">
       <DeepDiveHeader
-        title="Connaissances"
-        intro="Ce que ton CV dit de toi, comparé aux compétences attendues dans les métiers."
+        title="Knowledge"
+        intro="Tes connaissances : ce que ton CV dit de toi, comparé aux compétences attendues dans les métiers."
         score={view.hero.averageScore}
         scoreLabel="Score moyen"
         facts={[

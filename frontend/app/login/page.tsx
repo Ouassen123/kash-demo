@@ -54,7 +54,7 @@ export default function LoginPage() {
       <section className="hidden flex-col justify-between gap-10 bg-brand p-12 text-white lg:flex">
         <p className="max-w-lg font-display text-4xl font-semibold leading-[1.1]">Quatre étapes pour faire le point sur tes forces</p>
         <KashFigure className="w-full max-w-md self-center" />
-        <p className="text-white/80">Attitude, connaissances, entretien, compétences.</p>
+        <p className="text-white/80">Knowledge, Attitude, Skills, Habits.</p>
       </section>
 
       <section className="flex items-center justify-center bg-surface px-4 py-12 sm:px-6">
