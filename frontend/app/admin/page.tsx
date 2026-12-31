@@ -27,6 +27,8 @@ interface Candidate {
   knowledge_score: number;
   abilities_score: number;
   skills_score: number;
+  habits_score: number;
+  phone: string | null;
   total_assessments: number;
   last_assessment_at: string | null;
   created_at: string;
@@ -380,6 +382,7 @@ export default function AdminPage() {
                     <th className="text-center px-3 py-2">K</th>
                     <th className="text-center px-3 py-2">A</th>
                     <th className="text-center px-3 py-2">S</th>
+                    <th className="text-center px-3 py-2">H</th>
                     <th className="text-center px-3 py-2">Tests</th>
                     <th className="text-center px-3 py-2">Statut</th>
                     <th className="text-center px-3 py-2">Actions</th>
@@ -387,9 +390,9 @@ export default function AdminPage() {
                 </thead>
                 <tbody>
                   {fetching ? (
-                    <tr><td colSpan={8} className="text-center py-8 text-white/30">Chargement...</td></tr>
+                    <tr><td colSpan={9} className="text-center py-8 text-white/30">Chargement...</td></tr>
                   ) : filtered.length === 0 ? (
-                    <tr><td colSpan={8} className="text-center py-8 text-white/30">Aucun candidat trouvé</td></tr>
+                    <tr><td colSpan={9} className="text-center py-8 text-white/30">Aucun candidat trouvé</td></tr>
                   ) : filtered.map((c) => (
                     <tr
                       key={c.id}
@@ -404,6 +407,7 @@ export default function AdminPage() {
                       <td className="text-center px-3 text-white/60">{Math.round(c.knowledge_score)}</td>
                       <td className="text-center px-3 text-white/60">{Math.round(c.abilities_score)}</td>
                       <td className="text-center px-3 text-white/60">{Math.round(c.skills_score)}</td>
+                      <td className="text-center px-3 text-white/60">{Math.round(c.habits_score)}</td>
                       <td className="text-center px-3 text-white/60">{c.total_assessments}</td>
                       <td className="text-center px-3">
                         <span className={`rounded-full px-2 py-0.5 text-[10px] ${c.is_active ? 'bg-emerald-500/20 text-emerald-300' : 'bg-red-500/20 text-red-300'}`}>
@@ -454,7 +458,7 @@ export default function AdminPage() {
                         <button onClick={() => setEditMode(true)} className="text-white/30 hover:text-white transition"><Edit2 size={11} /></button>
                       </div>
                     )}
-                    <p className="text-xs text-white/40">{selected.email}</p>
+                    <p className="text-xs text-white/40">{selected.email}{selected.phone ? ` · ${selected.phone}` : ''}</p>
                   </div>
                   <button onClick={() => toggleActive(selected)}
                     className={`rounded-full border px-2 py-1 text-[10px] transition ${
@@ -470,6 +474,7 @@ export default function AdminPage() {
                     { l: 'Knowledge', v: selected.knowledge_score },
                     { l: 'Attitude', v: selected.abilities_score },
                     { l: 'Skills', v: selected.skills_score },
+                    { l: 'Habits', v: selected.habits_score },
                   ].map(({ l, v }) => (
                     <div key={l} className="rounded-xl bg-white/5 border border-white/10 p-3">
                       <p className="text-[10px] text-white/40">{l}</p>

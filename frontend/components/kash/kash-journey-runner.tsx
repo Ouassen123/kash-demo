@@ -18,6 +18,7 @@ import type {
 import { WebcamAudioRecorder } from './WebcamAudioRecorder';
 import type { FaceTrackingStatus, WebcamAudioRecorderHandle } from './WebcamAudioRecorder';
 import { HabitsResultsView } from './HabitsResultsView';
+import { CameraMonitor } from './CameraMonitor';
 
 const interviewQuestions = [
   { id: 'q1', question_text: 'Présente ton objectif académique ou professionnel principal.' },
@@ -138,7 +139,9 @@ export function KashJourneyRunner() {
   const [psyError, setPsyError] = useState<string | null>(null);
 
   const knowledgeSectionRef = useRef<HTMLElement | null>(null);
+  const attitudeSectionRef = useRef<HTMLElement | null>(null);
   const skillsSectionRef = useRef<HTMLElement | null>(null);
+  const habitsSectionRef = useRef<HTMLElement | null>(null);
 
   const loadPsychometricQuestions = useCallback(async () => {
     setPsyLoading(true);
@@ -161,12 +164,24 @@ export function KashJourneyRunner() {
     void loadPsychometricQuestions();
   }, [loadPsychometricQuestions]);
 
-  // Auto-scroll to Knowledge section when abilities done
+  // Auto-scroll along K → A → S → H
   useEffect(() => {
-    if (attitudeDone && knowledgeSectionRef.current) {
-      setTimeout(() => knowledgeSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 300);
+    if (knowledgeDone && !attitudeDone && attitudeSectionRef.current) {
+      setTimeout(() => attitudeSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 300);
     }
-  }, [attitudeDone]);
+  }, [knowledgeDone, attitudeDone]);
+
+  useEffect(() => {
+    if (attitudeDone && !skillsDone && skillsSectionRef.current) {
+      setTimeout(() => skillsSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 300);
+    }
+  }, [attitudeDone, skillsDone]);
+
+  useEffect(() => {
+    if (skillsDone && !interviewDone && habitsSectionRef.current) {
+      setTimeout(() => habitsSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 300);
+    }
+  }, [skillsDone, interviewDone]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -211,9 +226,13 @@ export function KashJourneyRunner() {
     setPsyError(null);
     try {
       const responses = Object.entries(psyAnswers).map(([qid, answer]) => ({ question_id: qid, answer }));
+      const token = typeof window !== 'undefined' ? localStorage.getItem('kash_token') : null;
       const res = await fetch(`${API_BASE_URL}/habits/psychometric/submit`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
         body: JSON.stringify({ responses }),
       });
       const data = await res.json();
@@ -275,6 +294,77 @@ export function KashJourneyRunner() {
   const [practicalLoading, setPracticalLoading] = useState(false);
 
   const [generatingInsights, setGeneratingInsights] = useState(false);
+  const [kashResult, setKashResult] = useState<any | null>(null);
+
+  // Load a fresh domain-adapted practical challenge (random variant each run).
+  const loadPracticalChallenges = useCallback(async (ks: any) => {
+    const pick = (challenges: any[]) => {
+      setPracticalChallenges(challenges);
+      if (challenges.length > 0) {
+        setSelectedPracticalChallenge(challenges[0]);
+        const init: Record<string, string> = {};
+        challenges[0].test_cases?.forEach((tc: any) => { init[tc.name] = ''; });
+        setPracticalAnswers(init);
+      }
+    };
+    const token = typeof window !== 'undefined' ? localStorage.getItem('kash_token') : null;
+    const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
+    try {
+      const domains = ks?.detected_tech_domains ?? {};
+      const topDomain = Object.entries(domains)
+        .sort(([, a]: any, [, b]: any) => b - a)[0];
+
+      let challengeDomain = '';
+      if (topDomain) {
+        const domainMap: Record<string, string> = {
+          electrical: 'electrical', mechanical: 'mechanical',
+          quality: 'quality', logistics: 'logistics', management: 'management',
+          software: 'management',
+        };
+        challengeDomain = domainMap[topDomain[0]] ?? topDomain[0];
+      }
+
+      const url = challengeDomain
+        ? `${API_BASE_URL}/skills/practical/challenges?domain=${challengeDomain}&fresh=true`
+        : `${API_BASE_URL}/skills/practical/challenges`;
+      const res = await fetch(url, { headers });
+      if (res.ok) {
+        pick(await res.json());
+        return;
+      }
+    } catch {
+      // fall through to the generic list
+    }
+    try {
+      const res = await fetch(`${API_BASE_URL}/skills/practical/challenges`, { headers });
+      if (res.ok) pick(await res.json());
+    } catch {}
+  }, []);
+
+  // Restore the Knowledge result produced during onboarding (CV already uploaded).
+  useEffect(() => {
+    if (typeof window === 'undefined' || knowledgeDone) return;
+    try {
+      const raw = localStorage.getItem('kash_knowledge_result');
+      if (!raw) return;
+      const response = JSON.parse(raw);
+      const ks = response.knowledge_scores ?? {};
+      setKnowledgeAssessmentId(response.assessment_id ?? null);
+      const score = ks.normalized_score ?? response.normalized_score ?? response.confidence_score ?? null;
+      setKnowledgeScore(typeof score === 'number' ? score : null);
+      const extractedSkills = (response.skills ?? [])
+        .map((s: { name?: string } | string) => (typeof s === 'string' ? s : s.name))
+        .filter((skill: string | undefined): skill is string => Boolean(skill));
+      setKnowledgeSkills(extractedSkills);
+      setKnowledgeFiliere((ks.predicted_filiere as string) ?? null);
+      setKnowledgeTechDomains((ks.detected_tech_domains as Record<string, number>) ?? {});
+      setKnowledgeDone(true);
+      void loadPracticalChallenges(ks);
+    } catch {
+      // corrupted cache — let the student re-upload
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loadPracticalChallenges]);
 
   const currentInterviewQuestion = interviewQuestions[currentInterviewIndex] ?? null;
   const currentInterviewResponse = interviewResponses[currentInterviewIndex] ?? null;
@@ -432,60 +522,10 @@ export function KashJourneyRunner() {
       setKnowledgeFiliere((ks.predicted_filiere as string) ?? null);
       setKnowledgeTechDomains((ks.detected_tech_domains as Record<string, number>) ?? {});
       setKnowledgeDone(true);
+      localStorage.setItem('kash_knowledge_result', JSON.stringify(response));
 
       // Auto-load practical challenges adapted to detected domain
-      try {
-        const domains = ks.detected_tech_domains ?? {};
-        const topDomain = Object.entries(domains)
-          .sort(([, a]: any, [, b]: any) => b - a)[0];
-
-        let challengeDomain = '';
-        if (topDomain) {
-          const domainKey = topDomain[0];
-          const domainMap: Record<string, string> = {
-            electrical: 'electrical', mechanical: 'mechanical',
-            quality: 'quality', logistics: 'logistics', management: 'management',
-            software: 'management',
-          };
-          challengeDomain = domainMap[domainKey] ?? domainKey;
-        }
-
-        const challengesUrl = challengeDomain
-          ? `${API_BASE_URL}/skills/practical/challenges?domain=${challengeDomain}`
-          : `${API_BASE_URL}/skills/practical/challenges`;
-        const token = typeof window !== 'undefined' ? localStorage.getItem('kash_token') : null;
-        const res = await fetch(challengesUrl, {
-          headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-        });
-        if (res.ok) {
-          const challenges = await res.json();
-          setPracticalChallenges(challenges);
-          if (challenges.length > 0) {
-            setSelectedPracticalChallenge(challenges[0]);
-            const init: Record<string, string> = {};
-            challenges[0].test_cases?.forEach((tc: any) => { init[tc.name] = ''; });
-            setPracticalAnswers(init);
-          }
-        }
-      } catch (e) {
-        // Fallback: load all practical challenges
-        try {
-          const token2 = typeof window !== 'undefined' ? localStorage.getItem('kash_token') : null;
-          const res = await fetch(`${API_BASE_URL}/skills/practical/challenges`, {
-            headers: { ...(token2 ? { Authorization: `Bearer ${token2}` } : {}) },
-          });
-          if (res.ok) {
-            const challenges = await res.json();
-            setPracticalChallenges(challenges);
-            if (challenges.length > 0) {
-              setSelectedPracticalChallenge(challenges[0]);
-              const init: Record<string, string> = {};
-              challenges[0].test_cases?.forEach((tc: any) => { init[tc.name] = ''; });
-              setPracticalAnswers(init);
-            }
-          }
-        } catch {}
-      }
+      await loadPracticalChallenges(ks);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Échec upload CV');
     } finally {
@@ -529,9 +569,9 @@ export function KashJourneyRunner() {
       <div className="flex items-start justify-between gap-3 flex-wrap">
         <div>
           <p className="text-sm uppercase tracking-[0.3em] text-mist/70">KASH full journey</p>
-          <h1 className="text-2xl font-bold text-white mt-2">Passer les 4 tests avant le résultat final</h1>
+          <h1 className="text-2xl font-bold text-white mt-2">Passer les 4 tests KASH avant le résultat final</h1>
           <p className="text-sm text-white/70 mt-2">
-            Ordre recommandé: Attitude test → Upload CV (Knowledge) → Entretien webcam → Upload code (Skills) → Résultat.
+            Ordre du parcours : Knowledge (analyse CV) → Attitude (20 questions) → Skills (exercice de ton domaine) → Habits (entretien caméra) → Résultat KASH.
           </p>
         </div>
         <span className="rounded-full border border-white/20 bg-white/5 px-4 py-1 text-xs text-white/80">
@@ -542,10 +582,10 @@ export function KashJourneyRunner() {
       {/* Progress bar */}
       <div className="flex items-center gap-2">
         {[
-          { label: 'Attitude', done: attitudeDone, icon: Brain, color: 'text-abilities' },
-          { label: 'Knowledge', done: knowledgeDone, icon: FileText, color: 'text-knowledge' },
-          { label: 'Habits', done: interviewDone, icon: Video, color: 'text-habits' },
-          { label: 'Skills', done: skillsDone, icon: Code, color: 'text-skills' },
+          { label: 'K — Knowledge', done: knowledgeDone, icon: FileText, color: 'text-knowledge' },
+          { label: 'A — Attitude', done: attitudeDone, icon: Brain, color: 'text-abilities' },
+          { label: 'S — Skills', done: skillsDone, icon: Code, color: 'text-skills' },
+          { label: 'H — Habits', done: interviewDone, icon: Video, color: 'text-habits' },
         ].map((step, i) => {
           const Icon = step.icon;
           return (
@@ -560,16 +600,78 @@ export function KashJourneyRunner() {
         })}
       </div>
 
-      <article className={`rounded-2xl border p-5 space-y-3 transition-all ${attitudeDone ? 'border-emerald-400/20 bg-emerald-500/5' : 'border-abilities/20 bg-abilities/5'}`}>
+      <article ref={knowledgeSectionRef} className={`rounded-2xl border p-5 space-y-3 transition-all ${knowledgeDone ? 'border-emerald-400/20 bg-emerald-500/5' : 'border-knowledge/20 bg-knowledge/5'}`}>
         <div className="flex items-center gap-3">
-          <div className={`step-dot h-8 w-8 ${attitudeDone ? 'step-dot-done' : 'step-dot-active'}`}>
-            {attitudeDone ? '✓' : '1'}
+          <div className={`step-dot h-8 w-8 ${knowledgeDone ? 'step-dot-done' : 'step-dot-active'}`}>
+            {knowledgeDone ? '✓' : '1'}
           </div>
           <div>
-            <p className="text-sm font-bold text-white">Attitude</p>
-            <p className="text-xs text-white/50">20 questions Likert 1-5.</p>
+            <p className="text-sm font-bold text-white">Knowledge — Analyse du CV</p>
+            <p className="text-xs text-white/50">Le CV déposé à l'inscription est analysé automatiquement. Tu peux en uploader un autre si besoin.</p>
           </div>
         </div>
+        <form className="flex flex-wrap gap-3 items-center" onSubmit={handleUploadCv}>
+          <input type="file" accept=".txt,.pdf,.docx" onChange={(e) => setCvFile(e.target.files?.[0] ?? null)} />
+          <button
+            type="submit"
+            disabled={!cvFile || loadingStep === 'knowledge'}
+            className="inline-flex rounded-full bg-white text-midnight px-4 py-2 text-xs font-semibold hover:bg-mist transition disabled:opacity-60"
+          >
+            {loadingStep === 'knowledge' ? 'Upload...' : 'Uploader CV'}
+          </button>
+          {knowledgeDone && (
+            <div className="rounded-xl bg-emerald-500/10 border border-emerald-300/30 p-3 space-y-2 w-full">
+              <p className="text-sm text-emerald-200 font-medium">
+                ✓ CV analysé — Score global : {knowledgeScore !== null ? `${Math.round(knowledgeScore)}/100` : 'N/A'}
+              </p>
+              {knowledgeFiliere && (
+                <div className="space-y-1">
+                  <p className="text-xs text-white/60">Filière détectée :</p>
+                  <p className="text-sm text-white font-bold">{knowledgeFiliere}</p>
+                </div>
+              )}
+              {Object.keys(knowledgeTechDomains).length > 0 && (
+                <div className="space-y-1">
+                  <p className="text-xs text-white/60">Domaines techniques :</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {Object.entries(knowledgeTechDomains).map(([domain, hits]) => (
+                      <span key={domain} className="rounded-full bg-knowledge/15 px-2.5 py-0.5 text-xs text-knowledge">
+                        {domain}: {hits}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+              <p className="text-xs text-white/50">
+                Pipeline : Data Cleaning → NLTK Tokenization → Stemming → TF-IDF → KNN Similarity
+              </p>
+              {knowledgeSkills.length > 0 && (
+                <div className="space-y-1">
+                  <p className="text-xs text-white/60">Skills extraites ({knowledgeSkills.length}) :</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {knowledgeSkills.map((s) => (
+                      <span key={s} className="rounded-full bg-aurora/15 px-2.5 py-0.5 text-xs text-aurora">{s}</span>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </form>
+      </article>
+
+      <article ref={attitudeSectionRef} className={`rounded-2xl border p-5 space-y-3 transition-all ${attitudeDone ? 'border-emerald-400/20 bg-emerald-500/5' : 'border-abilities/20 bg-abilities/5'}`}>
+        <div className="flex items-center gap-3">
+          <div className={`step-dot h-8 w-8 ${attitudeDone ? 'step-dot-done' : 'step-dot-active'}`}>
+            {attitudeDone ? '✓' : '2'}
+          </div>
+          <div>
+            <p className="text-sm font-bold text-white">Attitude — Questionnaire psychométrique</p>
+            <p className="text-xs text-white/50">20 questions Likert 1-5. La caméra reste ouverte pendant le test.</p>
+          </div>
+        </div>
+
+        {!attitudeDone && <CameraMonitor />}
 
         {attitudeDone && psyResult ? (
           <div className="rounded-xl bg-emerald-500/10 border border-emerald-300/30 p-3 space-y-2">
@@ -645,71 +747,128 @@ export function KashJourneyRunner() {
         )}
       </article>
 
-      <article ref={knowledgeSectionRef} className={`rounded-2xl border p-5 space-y-3 transition-all ${knowledgeDone ? 'border-emerald-400/20 bg-emerald-500/5' : 'border-knowledge/20 bg-knowledge/5'}`}>
+      <article ref={skillsSectionRef} className={`rounded-2xl border p-5 space-y-3 transition-all ${skillsDone ? 'border-emerald-400/20 bg-emerald-500/5' : 'border-skills/20 bg-skills/5'}`}>
         <div className="flex items-center gap-3">
-          <div className={`step-dot h-8 w-8 ${knowledgeDone ? 'step-dot-done' : 'step-dot-active'}`}>
-            {knowledgeDone ? '✓' : '2'}
+          <div className={`step-dot h-8 w-8 ${skillsDone ? 'step-dot-done' : 'step-dot-active'}`}>
+            {skillsDone ? '✓' : '3'}
           </div>
-          <p className="text-sm font-bold text-white">Upload CV (Knowledge)</p>
+          <div>
+            <p className="text-sm font-bold text-white">Skills — Exercice pratique</p>
+            <p className="text-xs text-white/50">5 questions techniques dans ton domaine. La caméra reste ouverte pendant le test.</p>
+            {knowledgeFiliere && (
+              <p className="text-xs text-skills/80">Adapté à ta filière : {knowledgeFiliere}</p>
+            )}
+          </div>
         </div>
-        <form className="flex flex-wrap gap-3 items-center" onSubmit={handleUploadCv}>
-          <input type="file" accept=".txt,.pdf,.docx" onChange={(e) => setCvFile(e.target.files?.[0] ?? null)} />
-          <button
-            type="submit"
-            disabled={!cvFile || loadingStep === 'knowledge'}
-            className="inline-flex rounded-full bg-white text-midnight px-4 py-2 text-xs font-semibold hover:bg-mist transition disabled:opacity-60"
-          >
-            {loadingStep === 'knowledge' ? 'Upload...' : 'Uploader CV'}
-          </button>
-          {knowledgeDone && (
-            <div className="rounded-xl bg-emerald-500/10 border border-emerald-300/30 p-3 space-y-2 w-full">
-              <p className="text-sm text-emerald-200 font-medium">
-                ✓ CV analysé — Score global : {knowledgeScore !== null ? `${Math.round(knowledgeScore)}/100` : 'N/A'}
-              </p>
-              {knowledgeFiliere && (
-                <div className="space-y-1">
-                  <p className="text-xs text-white/60">Filière détectée :</p>
-                  <p className="text-sm text-white font-bold">{knowledgeFiliere}</p>
-                </div>
-              )}
-              {Object.keys(knowledgeTechDomains).length > 0 && (
-                <div className="space-y-1">
-                  <p className="text-xs text-white/60">Domaines techniques :</p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {Object.entries(knowledgeTechDomains).map(([domain, hits]) => (
-                      <span key={domain} className="rounded-full bg-knowledge/15 px-2.5 py-0.5 text-xs text-knowledge">
-                        {domain}: {hits}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              )}
-              <p className="text-xs text-white/50">
-                Pipeline : Data Cleaning → NLTK Tokenization → Stemming → TF-IDF → KNN Similarity
-              </p>
-              {knowledgeSkills.length > 0 && (
-                <div className="space-y-1">
-                  <p className="text-xs text-white/60">Skills extraites ({knowledgeSkills.length}) :</p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {knowledgeSkills.map((s) => (
-                      <span key={s} className="rounded-full bg-aurora/15 px-2.5 py-0.5 text-xs text-aurora">{s}</span>
-                    ))}
-                  </div>
-                </div>
-              )}
+        <p className="text-xs text-white/60 ml-11">
+          Exercice pratique : réponds aux questions techniques liées à ton domaine. Le système évalue tes réponses avec scoring sémantique.
+        </p>
+
+        {!skillsDone && <CameraMonitor />}
+
+        {!selectedPracticalChallenge && practicalChallenges.length === 0 && (
+          <p className="text-xs text-white/50 ml-11">
+            {knowledgeDone
+              ? 'Chargement des challenges adaptés à ton domaine...'
+              : 'Upload ton CV d\'abord (étape 1) pour recevoir un exercice adapté à ta filière.'}
+          </p>
+        )}
+
+        {practicalChallenges.length > 0 && (
+          <form className="space-y-3" onSubmit={handleSubmitPracticalChallenge}>
+            {/* Challenge selector */}
+            <label className="block text-xs text-white/70 ml-11">
+              Challenge
+              <select
+                value={selectedPracticalChallenge?.id ?? ''}
+                onChange={(e) => {
+                  const ch = practicalChallenges.find((c: any) => c.id === e.target.value);
+                  setSelectedPracticalChallenge(ch ?? null);
+                  if (ch) {
+                    const init: Record<string, string> = {};
+                    ch.test_cases?.forEach((tc: any) => { init[tc.name] = ''; });
+                    setPracticalAnswers(init);
+                  }
+                  setPracticalResult(null);
+                }}
+                className="mt-1 w-full rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-sm"
+              >
+                {practicalChallenges.map((c: any) => (
+                  <option key={c.id} value={c.id}>{c.title} ({c.domain})</option>
+                ))}
+              </select>
+            </label>
+
+            {/* Challenge statement */}
+            {selectedPracticalChallenge && (
+              <div className="rounded-2xl border border-white/10 bg-white/5 p-4 space-y-2 ml-11">
+                <p className="text-xs uppercase tracking-widest text-white/40">Énoncé</p>
+                <pre className="whitespace-pre-wrap text-xs text-white/70">{selectedPracticalChallenge.statement}</pre>
+                <p className="text-[10px] text-white/40">{selectedPracticalChallenge.domain} · {selectedPracticalChallenge.difficulty} · {selectedPracticalChallenge.estimated_time_minutes}min</p>
+              </div>
+            )}
+
+            {/* Questions */}
+            {selectedPracticalChallenge?.test_cases?.map((tc: any, idx: number) => (
+              <div key={tc.name} className="space-y-2 ml-11">
+                <p className="text-xs text-white/50 uppercase tracking-wider">
+                  Q{idx + 1}: {tc.question}
+                </p>
+                <textarea
+                  value={practicalAnswers[tc.name] ?? ''}
+                  onChange={(e) => setPracticalAnswers((prev) => ({ ...prev, [tc.name]: e.target.value }))}
+                  className="w-full min-h-[80px] rounded-xl border border-white/15 bg-black/20 p-3 text-sm text-white/90"
+                  rows={3}
+                  placeholder="Votre réponse..."
+                />
+              </div>
+            ))}
+
+            <div className="ml-11">
+              <button
+                type="submit"
+                disabled={practicalLoading || !selectedPracticalChallenge}
+                className="inline-flex rounded-full bg-white text-midnight px-4 py-2 text-xs font-semibold hover:bg-mist transition disabled:opacity-60"
+              >
+                {practicalLoading ? 'Évaluation...' : 'Soumettre & Évaluer'}
+              </button>
             </div>
-          )}
-        </form>
+
+            {/* Results */}
+            {practicalResult && (
+              <div className={`rounded-2xl border p-4 ml-11 ${practicalResult.passed === practicalResult.total ? 'border-emerald-300/40 bg-emerald-500/10' : 'border-amber-300/40 bg-amber-500/10'}`}>
+                <p className="text-sm font-semibold text-white">
+                  Score : {Math.round(practicalResult.overall_score)}% — Tests : {practicalResult.passed}/{practicalResult.total}
+                </p>
+                <p className="text-xs text-white/60 mt-1">{practicalResult.recommendation}</p>
+                <div className="mt-3 space-y-2">
+                  {Array.isArray(practicalResult.results) && practicalResult.results.map((r: any) => (
+                    <div key={r.name} className="rounded-xl border border-white/10 bg-white/5 p-3">
+                      <p className="text-xs text-white/80 font-medium">
+                        {r.passed ? '✓' : '✗'} {r.name} <span className="text-white/40">({Math.round(r.score * 100)}%)</span>
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {skillsDone && <span className="text-emerald-300 text-xs ml-11">Terminé ✓</span>}
+            {!skillsDone && practicalResult && practicalResult.passed < practicalResult.total && (
+              <span className="text-amber-200 text-xs ml-11">Améliore tes réponses pour passer tous les tests.</span>
+            )}
+          </form>
+        )}
       </article>
 
-      <article className={`rounded-2xl border p-5 space-y-3 transition-all ${interviewDone ? 'border-emerald-400/20 bg-emerald-500/5' : 'border-habits/20 bg-habits/5'}`}>
+      <article ref={habitsSectionRef} className={`rounded-2xl border p-5 space-y-3 transition-all ${interviewDone ? 'border-emerald-400/20 bg-emerald-500/5' : 'border-habits/20 bg-habits/5'}`}>
         <div className="flex items-center justify-between gap-3 flex-wrap">
           <div className="flex items-center gap-3">
             <div className={`step-dot h-8 w-8 ${interviewDone ? 'step-dot-done' : 'step-dot-active'}`}>
-              {interviewDone ? '✓' : '3'}
+              {interviewDone ? '✓' : '4'}
             </div>
             <div>
-              <p className="text-sm font-bold text-white">Habits — Entretien comportemental</p>
+              <p className="text-sm font-bold text-white">Habits — Entretien face caméra</p>
               <p className="text-xs text-white/60">Réponds uniquement à l’oral. La transcription s’affiche automatiquement et la caméra reste active pendant tout l’entretien.</p>
             </div>
           </div>
@@ -911,15 +1070,8 @@ export function KashJourneyRunner() {
             <div className="flex items-center justify-between gap-3 flex-wrap rounded-2xl border border-white/10 bg-white/5 p-4">
               <div>
                 <p className="text-sm font-medium text-white">Entretien Habits terminé</p>
-                <p className="text-xs text-white/60">Tu peux maintenant passer à l’étape Skills pour finaliser le test KASH.</p>
+                <p className="text-xs text-white/60">Dernière étape du parcours KASH — ton résultat global est prêt à être calculé.</p>
               </div>
-              <button
-                type="button"
-                onClick={() => skillsSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
-                className="inline-flex rounded-full bg-white text-midnight px-4 py-2 text-xs font-semibold hover:bg-mist transition"
-              >
-                Continuer vers Skills
-              </button>
             </div>
           </div>
         )}
@@ -927,130 +1079,19 @@ export function KashJourneyRunner() {
         {interviewDone && <span className="text-emerald-300 text-xs">Terminé</span>}
       </article>
 
-      <article ref={skillsSectionRef} className={`rounded-2xl border p-5 space-y-3 transition-all ${skillsDone ? 'border-emerald-400/20 bg-emerald-500/5' : 'border-skills/20 bg-skills/5'}`}>
-        <div className="flex items-center gap-3">
-          <div className={`step-dot h-8 w-8 ${skillsDone ? 'step-dot-done' : 'step-dot-active'}`}>
-            {skillsDone ? '✓' : '4'}
-          </div>
-          <div>
-            <p className="text-sm font-bold text-white">Practical Challenge (Skills)</p>
-            {knowledgeFiliere && (
-              <p className="text-xs text-skills/80">Adapté à ta filière : {knowledgeFiliere}</p>
-            )}
-          </div>
-        </div>
-        <p className="text-xs text-white/60 ml-11">
-          Challenge pratique : réponds aux questions techniques liées à ton domaine. Le système évalue tes réponses avec scoring sémantique.
-        </p>
-
-        {!selectedPracticalChallenge && practicalChallenges.length === 0 && (
-          <p className="text-xs text-white/50 ml-11">
-            {knowledgeDone
-              ? 'Chargement des challenges adaptés à ton domaine...'
-              : 'Upload ton CV d\'abord (étape 2) pour recevoir un challenge adapté à ta filière.'}
-          </p>
-        )}
-
-        {practicalChallenges.length > 0 && (
-          <form className="space-y-3" onSubmit={handleSubmitPracticalChallenge}>
-            {/* Challenge selector */}
-            <label className="block text-xs text-white/70 ml-11">
-              Challenge
-              <select
-                value={selectedPracticalChallenge?.id ?? ''}
-                onChange={(e) => {
-                  const ch = practicalChallenges.find((c: any) => c.id === e.target.value);
-                  setSelectedPracticalChallenge(ch ?? null);
-                  if (ch) {
-                    const init: Record<string, string> = {};
-                    ch.test_cases?.forEach((tc: any) => { init[tc.name] = ''; });
-                    setPracticalAnswers(init);
-                  }
-                  setPracticalResult(null);
-                }}
-                className="mt-1 w-full rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-sm"
-              >
-                {practicalChallenges.map((c: any) => (
-                  <option key={c.id} value={c.id}>{c.title} ({c.domain})</option>
-                ))}
-              </select>
-            </label>
-
-            {/* Challenge statement */}
-            {selectedPracticalChallenge && (
-              <div className="rounded-2xl border border-white/10 bg-white/5 p-4 space-y-2 ml-11">
-                <p className="text-xs uppercase tracking-widest text-white/40">Énoncé</p>
-                <pre className="whitespace-pre-wrap text-xs text-white/70">{selectedPracticalChallenge.statement}</pre>
-                <p className="text-[10px] text-white/40">{selectedPracticalChallenge.domain} · {selectedPracticalChallenge.difficulty} · {selectedPracticalChallenge.estimated_time_minutes}min</p>
-              </div>
-            )}
-
-            {/* Questions */}
-            {selectedPracticalChallenge?.test_cases?.map((tc: any, idx: number) => (
-              <div key={tc.name} className="space-y-2 ml-11">
-                <p className="text-xs text-white/50 uppercase tracking-wider">
-                  Q{idx + 1}: {tc.question}
-                </p>
-                <textarea
-                  value={practicalAnswers[tc.name] ?? ''}
-                  onChange={(e) => setPracticalAnswers((prev) => ({ ...prev, [tc.name]: e.target.value }))}
-                  className="w-full min-h-[80px] rounded-xl border border-white/15 bg-black/20 p-3 text-sm text-white/90"
-                  rows={3}
-                  placeholder="Votre réponse..."
-                />
-              </div>
-            ))}
-
-            <div className="ml-11">
-              <button
-                type="submit"
-                disabled={practicalLoading || !selectedPracticalChallenge}
-                className="inline-flex rounded-full bg-white text-midnight px-4 py-2 text-xs font-semibold hover:bg-mist transition disabled:opacity-60"
-              >
-                {practicalLoading ? 'Évaluation...' : 'Soumettre & Évaluer'}
-              </button>
-            </div>
-
-            {/* Results */}
-            {practicalResult && (
-              <div className={`rounded-2xl border p-4 ml-11 ${practicalResult.passed === practicalResult.total ? 'border-emerald-300/40 bg-emerald-500/10' : 'border-amber-300/40 bg-amber-500/10'}`}>
-                <p className="text-sm font-semibold text-white">
-                  Score : {Math.round(practicalResult.overall_score * 100)}% — Tests : {practicalResult.passed}/{practicalResult.total}
-                </p>
-                <p className="text-xs text-white/60 mt-1">{practicalResult.recommendation}</p>
-                <div className="mt-3 space-y-2">
-                  {Array.isArray(practicalResult.results) && practicalResult.results.map((r: any) => (
-                    <div key={r.name} className="rounded-xl border border-white/10 bg-white/5 p-3">
-                      <p className="text-xs text-white/80 font-medium">
-                        {r.passed ? '✓' : '✗'} {r.name} <span className="text-white/40">({Math.round(r.score * 100)}%)</span>
-                      </p>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {skillsDone && <span className="text-emerald-300 text-xs ml-11">Terminé ✓</span>}
-            {!skillsDone && practicalResult && practicalResult.passed < practicalResult.total && (
-              <span className="text-amber-200 text-xs ml-11">Améliore tes réponses pour passer tous les tests.</span>
-            )}
-          </form>
-        )}
-      </article>
-
-      {allDone && (
-        <div className="rounded-2xl border border-emerald-300/40 bg-gradient-to-r from-emerald-500/15 to-aurora/10 p-5 animate-fade-in">
-          <p className="text-emerald-200 text-sm font-bold">✓ Les 4 étapes KASH sont complétées.</p>
+      {allDone && !kashResult && (
+        <div className="rounded-2xl border border-emerald-300/40 bg-emerald-50 p-5 animate-fade-in">
+          <p className="text-emerald-700 text-sm font-bold">✓ Les 4 tests KASH sont complétés.</p>
           <button
             type="button"
             onClick={async () => {
               setGeneratingInsights(true);
               setError(null);
               try {
-                await generateIntelligenceAssessment({ industry: 'technology', career_goals: ['software_engineer'] });
-                window.location.href = '/intelligence/insights';
+                const data = await generateIntelligenceAssessment({ industry: 'technology', career_goals: ['software_engineer'] });
+                setKashResult(data);
               } catch (err) {
-                setError(err instanceof Error ? err.message : 'Échec génération insights');
+                setError(err instanceof Error ? err.message : 'Échec génération résultat');
               } finally {
                 setGeneratingInsights(false);
               }
@@ -1058,13 +1099,84 @@ export function KashJourneyRunner() {
             disabled={generatingInsights}
             className="btn-gradient mt-3 disabled:opacity-60"
           >
-            {generatingInsights ? 'Calcul du résultat...' : 'Voir le résultat global'}
+            {generatingInsights ? 'Calcul du résultat...' : 'Voir mon résultat KASH'}
             <span aria-hidden>→</span>
           </button>
         </div>
       )}
 
-      {error && <p className="text-sm text-rose-300">{error}</p>}
+      {kashResult && (
+        <div className="rounded-2xl border border-indigo-200 bg-white p-6 space-y-6 animate-fade-in">
+          <div className="flex items-start justify-between gap-3 flex-wrap">
+            <div>
+              <p className="text-sm uppercase tracking-[0.3em] text-slate-500">Résultat KASH</p>
+              <h2 className="text-2xl font-bold text-slate-900 mt-1">
+                Score global : {Math.round(kashResult.kash_score?.overall_score ?? 0)}/100
+              </h2>
+              <p className="text-xs text-slate-500 mt-1">
+                Stage : {kashResult.kash_score?.career_stage ?? '—'} · Confiance : {Math.round((kashResult.kash_score?.confidence ?? 0) * 100)}%
+              </p>
+            </div>
+          </div>
+
+          {/* K-A-S-H tiles */}
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {[
+              { key: 'K', label: 'Knowledge', score: kashResult.kash_score?.knowledge_score ?? knowledgeScore ?? 0, sub: 'Analyse du CV', color: 'border-emerald-200 bg-emerald-50 text-emerald-800' },
+              { key: 'A', label: 'Attitude', score: kashResult.kash_score?.attitude_score ?? 0, sub: 'Questionnaire psycho', color: 'border-violet-200 bg-violet-50 text-violet-800' },
+              { key: 'S', label: 'Skills', score: kashResult.kash_score?.skills_score ?? 0, sub: 'Exercice pratique', color: 'border-amber-200 bg-amber-50 text-amber-800' },
+              { key: 'H', label: 'Habits', score: kashResult.kash_score?.habits_score ?? 0, sub: 'Entretien caméra', color: 'border-sky-200 bg-sky-50 text-sky-800' },
+            ].map((tile) => (
+              <div key={tile.key} className={`rounded-xl border p-4 text-center ${tile.color}`}>
+                <p className="text-2xl font-extrabold">{tile.key}</p>
+                <p className="text-xs font-semibold uppercase tracking-wider">{tile.label}</p>
+                <p className="mt-2 text-xl font-bold">{Math.round(tile.score)}<span className="text-sm font-medium">/100</span></p>
+                <p className="text-[11px] opacity-70 mt-1">{tile.sub}</p>
+              </div>
+            ))}
+          </div>
+
+          {/* Weak points + recommendations */}
+          {(kashResult.kash_score?.improvement_areas?.length ?? 0) > 0 && (
+            <div className="rounded-xl border border-amber-200 bg-amber-50 p-4">
+              <p className="text-sm font-semibold text-amber-800">Points à améliorer</p>
+              <ul className="mt-2 space-y-1 text-sm text-amber-900">
+                {kashResult.kash_score.improvement_areas.map((area: string) => (
+                  <li key={area}>• {area}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {(kashResult.kash_score?.recommendations?.length ?? 0) > 0 && (
+            <div className="rounded-xl border border-indigo-200 bg-indigo-50 p-4">
+              <p className="text-sm font-semibold text-indigo-800">Recommandations pour progresser</p>
+              <ul className="mt-2 space-y-1.5 text-sm text-indigo-900">
+                {kashResult.kash_score.recommendations.map((rec: string) => (
+                  <li key={rec}>→ {rec}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {(kashResult.kash_score?.strengths?.length ?? 0) > 0 && (
+            <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4">
+              <p className="text-sm font-semibold text-emerald-800">Points forts</p>
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {kashResult.kash_score.strengths.map((s: string) => (
+                  <span key={s} className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-medium text-emerald-800">{s}</span>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div className="flex gap-3 flex-wrap">
+            <a href="/intelligence/insights" className="btn-ghost">Voir le détail des insights →</a>
+          </div>
+        </div>
+      )}
+
+      {error && <p className="text-sm text-rose-600">{error}</p>}
     </section>
   );
 }

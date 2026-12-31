@@ -2,14 +2,24 @@
 
 from __future__ import annotations
 
+import json
+import uuid
+from datetime import datetime
 from typing import Dict, List, Optional
-from fastapi import APIRouter, HTTPException, UploadFile, File
+from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
 from pydantic import BaseModel
+from sqlalchemy.orm import Session
+
+from src.core.auth import get_optional_user
+from src.core.database import get_db
+from src.models.assessment import UserAssessment
+from src.models.user import User
 
 from src.core.logging import get_logger
 from src.modules.skills.practical_challenges import (
     get_challenges_by_domain,
     get_all_practical_challenges,
+    generate_variant_challenge,
     get_challenge_by_id,
     score_practical_challenge,
     PracticalChallenge,
@@ -41,13 +51,20 @@ class CVRecommendRequest(BaseModel):
 
 
 @router.get("/challenges")
-async def list_practical_challenges(domain: str = ""):
+async def list_practical_challenges(domain: str = "", fresh: bool = False):
     """List practical challenges, optionally filtered by domain.
 
     Domains: electrical, mechanical, quality, logistics, management
+
+    When a domain is given, a freshly generated randomized variant is added
+    to the list so a student never repeats the same exercise. Pass
+    `fresh=true` to only return the generated variant.
     """
     if domain:
         challenges = get_challenges_by_domain(domain)
+        variant = generate_variant_challenge(domain)
+        if variant is not None:
+            challenges = [variant] if fresh else challenges + [variant]
     else:
         challenges = get_all_practical_challenges()
 
@@ -96,13 +113,41 @@ async def get_practical_challenge(challenge_id: str):
 
 
 @router.post("/submit")
-async def submit_practical_challenge(request: PracticalSubmitRequest):
+async def submit_practical_challenge(
+    request: PracticalSubmitRequest,
+    current_user: Optional[User] = Depends(get_optional_user),
+    db: Session = Depends(get_db),
+):
     """Submit answers for a practical challenge and get scoring results."""
     challenge = get_challenge_by_id(request.challenge_id)
     if not challenge:
         raise HTTPException(status_code=404, detail=f"Challenge {request.challenge_id} not found")
 
     result = score_practical_challenge(challenge, request.answers)
+
+    if current_user is not None:
+        now = datetime.utcnow()
+        payload = json.loads(json.dumps(result, default=float))
+        score = float(payload.get("overall_score", 0) or 0)
+        payload["skills_scores"] = {"normalized_score": score}
+        db.add(UserAssessment(
+            id=uuid.uuid4(),
+            user_id=current_user.id,
+            assessment_type="skills",
+            assessment_name=f"Practical Challenge: {challenge.title}",
+            assessment_version="1.0",
+            status="completed",
+            raw_score=score,
+            normalized_score=score,
+            confidence_score=0.5,
+            input_data={"challenge_id": request.challenge_id, "answers": request.answers},
+            result_data=payload,
+            created_at=now,
+            started_at=now,
+            completed_at=now,
+        ))
+        db.commit()
+
     return result
 
 

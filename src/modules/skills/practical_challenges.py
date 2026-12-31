@@ -369,6 +369,425 @@ def _management_project_challenge() -> PracticalChallenge:
     )
 
 
+# ── Generated variants ─────────────────────────────────────────
+# Parameterized exercises so a student never gets the same challenge twice
+# when repeating the test in the same domain.
+
+def _v_electrical(rng) -> PracticalChallenge:
+    u = rng.choice([12, 24, 48, 110, 220])
+    r1 = rng.choice([10, 20, 47, 100, 220, 330])
+    r2 = rng.choice([15, 33, 68, 120, 270])
+    parallel = rng.random() < 0.5
+    if parallel:
+        req = r1 * r2 / (r1 + r2)
+        i_total = u / req
+        p_total = u * i_total
+        topology = "en parallèle"
+        req_answer = f"R_eq = (R1 × R2) / (R1 + R2) = ({r1} × {r2}) / ({r1} + {r2}) ≈ {req:.1f} Ω"
+        i_answer = f"I = U / R_eq = {u} / {req:.1f} ≈ {i_total:.2f} A"
+        keywords_i = [f"{i_total:.2f}", "ampère", "courant", "i="]
+    else:
+        req = r1 + r2
+        i_total = u / req
+        p_total = u * i_total
+        topology = "en série"
+        req_answer = f"R_eq = R1 + R2 = {r1} + {r2} = {req:.0f} Ω"
+        i_answer = f"I = U / R_eq = {u} / {req:.0f} = {i_total:.2f} A"
+        keywords_i = [f"{i_total:.2f}", "ampère", "courant", "i="]
+    uid = rng.randrange(10**6)
+    return PracticalChallenge(
+        id=f"elec-circuit-var-{uid}",
+        title=f"Analyse de Circuit — variant {uid}",
+        domain="electrical",
+        difficulty="medium",
+        estimated_time_minutes=15,
+        is_coding=False,
+        statement=(
+            f"Un circuit {topology} comprend une source de tension U = {u} V, "
+            f"deux résistances R1 = {r1} Ω et R2 = {r2} Ω.\n\n"
+            "Questions:\n"
+            "1. Quelle est la résistance équivalente du circuit ?\n"
+            "2. Quel est le courant total débité par la source ?\n"
+            "3. Quelle loi de Kirchhoff utilises-tu et pourquoi ?\n"
+            f"4. Quelle est la tension aux bornes de R1 ?\n"
+            "5. Quelle est la puissance totale dissipée ?"
+        ),
+        test_cases=[
+            PracticalTestCase(
+                name="resistance_eq",
+                question="Résistance équivalente ?",
+                expected_answer=req_answer,
+                keywords=[f"{req:.0f}", f"{req:.1f}", "ohm", "r_eq", "résistance"],
+                min_score=0.3,
+            ),
+            PracticalTestCase(
+                name="current",
+                question="Courant total ?",
+                expected_answer=i_answer,
+                keywords=keywords_i,
+                min_score=0.3,
+            ),
+            PracticalTestCase(
+                name="kirchhoff",
+                question="Loi de Kirchhoff ?",
+                expected_answer=(
+                    "Loi des mailles (KVL) pour un circuit série: la somme des tensions est nulle. "
+                    "Loi des nœuds (KCL) pour un circuit parallèle: la somme des courants est nulle. "
+                    "La loi d'Ohm U = R × I relie tension, courant et résistance."
+                ),
+                keywords=["kirchhoff", "maille", "nœud", "noeud", "ohm", "kvl", "kcl"],
+                min_score=0.3,
+            ),
+            PracticalTestCase(
+                name="voltage_r1",
+                question="Tension aux bornes de R1 ?",
+                expected_answer=(
+                    f"Série: U1 = R1 × I = {r1} × {i_total:.2f} ≈ {r1 * i_total:.1f} V."
+                    if not parallel else
+                    f"Parallèle: U1 = U = {u} V (même tension aux bornes de chaque branche)."
+                ),
+                keywords=[f"{u}" if parallel else f"{r1 * i_total:.1f}", "tension", "volt", "u1"],
+                min_score=0.3,
+            ),
+            PracticalTestCase(
+                name="power",
+                question="Puissance totale dissipée ?",
+                expected_answer=f"P = U × I = {u} × {i_total:.2f} ≈ {p_total:.1f} W",
+                keywords=[f"{p_total:.1f}", "watt", "puissance", "p="],
+                min_score=0.3,
+            ),
+        ],
+    )
+
+
+def _v_mechanical(rng) -> PracticalChallenge:
+    couple = rng.choice([200, 300, 500, 800, 1200])
+    speed = rng.choice([750, 1000, 1500, 3000])
+    temp = rng.choice([40, 60, 80, 120])
+    power_kw = couple * 2 * 3.14159 * speed / 60 / 1000
+    tau = rng.choice([40, 50, 60])  # MPa allowable
+    d_mm = (16 * couple * 1000 / (3.14159 * tau)) ** (1 / 3)
+    uid = rng.randrange(10**6)
+    return PracticalChallenge(
+        id=f"mech-shaft-var-{uid}",
+        title=f"Dimensionnement d'un Arbre — variant {uid}",
+        domain="mechanical",
+        difficulty="medium",
+        estimated_time_minutes=15,
+        is_coding=False,
+        statement=(
+            "Tu dois dimensionner un arbre de transmission pour un système industriel.\n"
+            f"Le couple transmis est de {couple} Nm, la vitesse de rotation est de {speed} tr/min.\n"
+            f"L'arbre travaille à {temp}°C en continu.\n\n"
+            "Questions:\n"
+            "1. Quels matériaux pourrais-tu envisager pour cet arbre ?\n"
+            "2. Quel critère de résistance est le plus important ici ?\n"
+            "3. Quelle est la puissance transmise par l'arbre ?\n"
+            f"4. Estime le diamètre minimal pour une contrainte admissible τ = {tau} MPa.\n"
+            "5. Quel traitement thermique recommanderais-tu ?"
+        ),
+        test_cases=[
+            PracticalTestCase(
+                name="materials",
+                question="Quels matériaux envisager ?",
+                expected_answer="Acier de traitement (42CrMo4, 30CrNiMo8), acier inoxydable pour corrosion.",
+                keywords=["acier", "42crmo4", "30crnimo8", "alliage", "inoxydable"],
+                min_score=0.3,
+            ),
+            PracticalTestCase(
+                name="criterion",
+                question="Critère de résistance ?",
+                expected_answer="La résistance à la fatigue (limite d'endurance) car l'arbre subit des charges cycliques.",
+                keywords=["fatigue", "endurance", "cyclique", "alternance", "goodman"],
+                min_score=0.3,
+            ),
+            PracticalTestCase(
+                name="power",
+                question="Puissance transmise ?",
+                expected_answer=f"P = C × ω = {couple} × 2π × {speed}/60 ≈ {power_kw:.1f} kW",
+                keywords=[f"{power_kw:.1f}", "kw", "puissance", "omega", "couple"],
+                min_score=0.3,
+            ),
+            PracticalTestCase(
+                name="diameter",
+                question="Diamètre minimal ?",
+                expected_answer=f"τ = 16C/(πd³) → d ≥ (16 × {couple}000 / (π × {tau}))^(1/3) ≈ {d_mm:.0f} mm",
+                keywords=[f"{d_mm:.0f}", "mm", "diamètre", "torsion", "d³"],
+                min_score=0.2,
+            ),
+            PracticalTestCase(
+                name="heat_treatment",
+                question="Traitement thermique ?",
+                expected_answer="Trempe + revenu pour améliorer résistance et ténacité. Nitruration possible.",
+                keywords=["trempe", "revenu", "nitruration", "ténacité", "durcissement"],
+                min_score=0.3,
+            ),
+        ],
+    )
+
+
+def _v_quality(rng) -> PracticalChallenge:
+    old_rate = rng.choice([1.5, 2, 2.5, 3])
+    new_rate = round(old_rate * rng.uniform(2.5, 4.0), 1)
+    product = rng.choice(["ligne d'assemblage automobile", "ligne d'injection plastique",
+                          "ligne de conditionnement", "ligne d'usinage CNC"])
+    share = rng.choice([72, 78, 80, 85])
+    uid = rng.randrange(10**6)
+    return PracticalChallenge(
+        id=f"qual-defects-var-{uid}",
+        title=f"Analyse Qualité — variant {uid}",
+        domain="quality",
+        difficulty="medium",
+        estimated_time_minutes=15,
+        is_coding=False,
+        statement=(
+            f"Dans une usine, le taux de défauts sur une {product} "
+            f"est passé de {old_rate}% à {new_rate}% en deux semaines. "
+            f"Le Pareto montre que {share}% des défauts viennent d'une seule cause famille.\n\n"
+            "Questions:\n"
+            "1. Quelles sont les 5M de la méthode Ishikawa ?\n"
+            "2. Comment procéder pour identifier la cause racine ?\n"
+            "3. Quel outil statistique utiliser pour prioriser les causes ?\n"
+            f"4. Si la ligne produit 10 000 pièces/jour, combien de défauts en plus par jour ?\n"
+            "5. Décris la démarche PDCA pour résoudre ce problème."
+        ),
+        test_cases=[
+            PracticalTestCase(
+                name="5m",
+                question="Quelles sont les 5M ?",
+                expected_answer="Méthodes, Matières, Machines, Main d'œuvre, Milieu (parfois + Management).",
+                keywords=["méthodes", "matières", "machines", "main", "milieu"],
+                min_score=0.4,
+            ),
+            PracticalTestCase(
+                name="root_cause_method",
+                question="Identifier la cause racine ?",
+                expected_answer="Diagramme Ishikawa pour catégoriser, puis 5 Pourquoi pour creuser.",
+                keywords=["ishikawa", "5 pourquoi", "whys", "brainstorming", "diagramme"],
+                min_score=0.3,
+            ),
+            PracticalTestCase(
+                name="pareto",
+                question="Outil statistique ?",
+                expected_answer=f"Le diagramme de Pareto (80/20). Ici {share}% des défauts viennent d'une cause famille.",
+                keywords=["pareto", "80/20", "priorit", "criticité"],
+                min_score=0.4,
+            ),
+            PracticalTestCase(
+                name="defect_count",
+                question="Défauts en plus par jour ?",
+                expected_answer=f"({new_rate}% − {old_rate}%) × 10 000 = {round((new_rate - old_rate) * 100)} défauts supplémentaires par jour.",
+                keywords=[f"{round((new_rate - old_rate) * 100)}", "défauts", "jour"],
+                min_score=0.3,
+            ),
+            PracticalTestCase(
+                name="pdca",
+                question="Démarche PDCA ?",
+                expected_answer="Plan: analyser et planifier. Do: mettre en œuvre. Check: mesurer. Act: standardiser.",
+                keywords=["plan", "do", "check", "act", "standardiser"],
+                min_score=0.3,
+            ),
+        ],
+    )
+
+
+def _nw_corner(supply, demand):
+    """North-west corner initial solution. Returns (allocations, cost_matrix_used)."""
+    alloc = []
+    i = j = 0
+    s, d = list(supply), list(demand)
+    while i < len(s) and j < len(d):
+        q = min(s[i], d[j])
+        alloc.append((i, j, q))
+        s[i] -= q
+        d[j] -= q
+        if s[i] == 0:
+            i += 1
+        if d[j] == 0:
+            j += 1
+    return alloc
+
+
+def _v_logistics(rng) -> PracticalChallenge:
+    caps = sorted(rng.sample([80, 100, 120, 150, 180, 200], 3))
+    dems = sorted(rng.sample([60, 80, 100, 120, 140, 150], 4))
+    # balance supply >= demand for feasibility
+    diff = sum(dems) - sum(caps)
+    if diff > 0:
+        caps[-1] += diff
+    costs = [[rng.choice([4, 6, 8, 12, 16, 20, 24]) for _ in range(4)] for _ in range(3)]
+    alloc = _nw_corner(caps, dems)
+    nw_cost = sum(q * costs[i][j] for i, j, q in alloc)
+    alloc_str = ", ".join(f"{'ABC'[i]}→{j + 1}:{q}" for i, j, q in alloc)
+    rows = "\n".join(
+        "  " + ", ".join(f"{'ABC'[i]}→{j + 1}:{costs[i][j]}" for j in range(4))
+        for i in range(3)
+    )
+    uid = rng.randrange(10**6)
+    return PracticalChallenge(
+        id=f"logi-transport-var-{uid}",
+        title=f"Problème de Transport — variant {uid}",
+        domain="logistics",
+        difficulty="medium",
+        estimated_time_minutes=15,
+        is_coding=False,
+        statement=(
+            "Une entreprise a 3 entrepôts (A, B, C) qui doivent livrer 4 clients (1, 2, 3, 4).\n"
+            f"Capacités: A={caps[0]}, B={caps[1]}, C={caps[2]} unités\n"
+            f"Demandes: 1={dems[0]}, 2={dems[1]}, 3={dems[2]}, 4={dems[3]} unités\n"
+            "Coûts de transport (dh/unité):\n" + rows + "\n\n"
+            "Questions:\n"
+            "1. Quelle méthode utiliser pour résoudre ce problème ?\n"
+            "2. Quelle est la solution initiale avec la méthode du coin nord-ouest ?\n"
+            f"3. Quel est le coût de cette solution initiale ?\n"
+            "4. Comment optimiser la solution ?\n"
+            "5. Cite un autre problème logistique que tu saurais modéliser ainsi."
+        ),
+        test_cases=[
+            PracticalTestCase(
+                name="method",
+                question="Quelle méthode utiliser ?",
+                expected_answer="Méthode de transport (programmation linéaire): coin nord-ouest puis MODI ou stepping-stone.",
+                keywords=["transport", "linéaire", "coin", "nord-ouest", "modi", "optimis"],
+                min_score=0.3,
+            ),
+            PracticalTestCase(
+                name="initial_solution",
+                question="Solution initiale (coin nord-ouest) ?",
+                expected_answer=f"{alloc_str}. On remplit en partant du coin supérieur gauche.",
+                keywords=[str(q) for _, _, q in alloc][:4] + ["nord-ouest"],
+                min_score=0.3,
+            ),
+            PracticalTestCase(
+                name="initial_cost",
+                question="Coût de la solution initiale ?",
+                expected_answer=f"Coût ≈ {nw_cost} dh (somme des quantités × coûts unitaires).",
+                keywords=[f"{nw_cost}", "dh", "coût", "total"],
+                min_score=0.2,
+            ),
+            PracticalTestCase(
+                name="optimize",
+                question="Comment optimiser ?",
+                expected_answer="Méthode MODI ou stepping-stone: coûts marginaux et cycles d'amélioration.",
+                keywords=["modi", "stepping", "stone", "marginal", "cycle", "amélioration"],
+                min_score=0.3,
+            ),
+            PracticalTestCase(
+                name="other_problem",
+                question="Autre problème similaire ?",
+                expected_answer="Affectation (méthode hongroise), tournées de véhicules (VRP), ordonnancement, gestion de stock.",
+                keywords=["affectation", "hongrois", "vrp", "tournée", "stock", "ordonnancement"],
+                min_score=0.2,
+            ),
+        ],
+    )
+
+
+def _v_management(rng) -> PracticalChallenge:
+    da = rng.choice([2, 3, 4])
+    db = rng.choice([3, 4, 5])
+    dc = rng.choice([2, 3, 4])
+    dd = rng.choice([1, 2, 3])
+    de = rng.choice([1, 2, 3])
+    df = 1
+    total = da + db + dc + dd + df
+    e_slack = total - (da + de + df)
+    uid = rng.randrange(10**6)
+    return PracticalChallenge(
+        id=f"mgmt-gantt-var-{uid}",
+        title=f"Planification de Projet — variant {uid}",
+        domain="management",
+        difficulty="medium",
+        estimated_time_minutes=15,
+        is_coding=False,
+        statement=(
+            "Tu dois planifier un projet de développement d'un nouveau produit.\n"
+            "Tâches:\n"
+            f"- A: Étude de marché ({da} semaines)\n"
+            f"- B: Conception ({db} semaines, dépend de A)\n"
+            f"- C: Prototypage ({dc} semaines, dépend de B)\n"
+            f"- D: Tests ({dd} semaines, dépend de C)\n"
+            f"- E: Marketing ({de} semaines, dépend de A)\n"
+            f"- F: Lancement ({df} semaine, dépend de D et E)\n\n"
+            "Questions:\n"
+            "1. Quelle est la durée totale du projet ?\n"
+            "2. Quel est le chemin critique ?\n"
+            "3. Quelles tâches ont une marge libre ?\n"
+            "4. Comment réduire la durée du projet ?\n"
+            "5. Quel outil visualises-tu pour suivre le planning ?"
+        ),
+        test_cases=[
+            PracticalTestCase(
+                name="total_duration",
+                question="Durée totale ?",
+                expected_answer=f"{total} semaines (A={da} + B={db} + C={dc} + D={dd} + F={df}).",
+                keywords=[f"{total}", "semaines"],
+                min_score=0.4,
+            ),
+            PracticalTestCase(
+                name="critical_path",
+                question="Chemin critique ?",
+                expected_answer=f"A → B → C → D → F ({da}+{db}+{dc}+{dd}+{df} = {total} semaines).",
+                keywords=["a", "b", "c", "d", "f", "critique"],
+                min_score=0.3,
+            ),
+            PracticalTestCase(
+                name="free_slack",
+                question="Tâches avec marge ?",
+                expected_answer=f"E (Marketing) a une marge libre d'environ {e_slack} semaines.",
+                keywords=["e", "marketing", "marge", "libre", f"{e_slack}"],
+                min_score=0.3,
+            ),
+            PracticalTestCase(
+                name="reduce_duration",
+                question="Réduire la durée ?",
+                expected_answer="Fast-tracking (paralléliser) ou crashing (ajouter des ressources sur le chemin critique).",
+                keywords=["fast", "tracking", "crashing", "parallèle", "ressources", "critique"],
+                min_score=0.3,
+            ),
+            PracticalTestCase(
+                name="tool",
+                question="Outil de suivi ?",
+                expected_answer="Diagramme de Gantt, PERT, ou un outil comme MS Project / Trello / Jira.",
+                keywords=["gantt", "pert", "planning", "ms project", "jira", "trello"],
+                min_score=0.3,
+            ),
+        ],
+    )
+
+
+_VARIANT_GENERATORS = {
+    "electrical": _v_electrical,
+    "mechanical": _v_mechanical,
+    "quality": _v_quality,
+    "logistics": _v_logistics,
+    "management": _v_management,
+}
+
+# Generated variants are cached so that /submit can resolve their IDs later.
+_VARIANT_CACHE: Dict[str, PracticalChallenge] = {}
+
+
+def generate_variant_challenge(domain: str, rng=None) -> Optional[PracticalChallenge]:
+    """Generate a randomized challenge variant for a domain.
+
+    Args:
+        domain: Domain key (electrical, mechanical, quality, logistics, management)
+        rng: optional random.Random instance (for reproducible tests)
+
+    Returns:
+        A new PracticalChallenge, or None if the domain has no generator.
+    """
+    import random as _random
+    rng = rng or _random.Random()
+    gen = _VARIANT_GENERATORS.get(domain.lower().strip())
+    if not gen:
+        return None
+    challenge = gen(rng)
+    _VARIANT_CACHE[challenge.id] = challenge
+    return challenge
+
+
 # ── Registry ───────────────────────────────────────────────────
 
 _DOMAIN_CHALLENGES: List[PracticalChallenge] = [
@@ -403,7 +822,9 @@ def get_all_practical_challenges() -> List[PracticalChallenge]:
 
 
 def get_challenge_by_id(challenge_id: str) -> Optional[PracticalChallenge]:
-    """Get a specific challenge by ID."""
+    """Get a specific challenge by ID (static registry or generated variant)."""
+    if challenge_id in _VARIANT_CACHE:
+        return _VARIANT_CACHE[challenge_id]
     for c in _DOMAIN_CHALLENGES:
         if c.id == challenge_id:
             return c

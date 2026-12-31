@@ -293,9 +293,12 @@ class KASHScorer:
             result_data = assessment.get('result_data', {})
             
             # CV analysis scores
-            if 'cv_analysis' in result_data:
-                cv_analysis = result_data['cv_analysis']
-                cv_scores.append(cv_analysis.get('overall_score', 0))
+            if 'cv_analysis' in result_data or 'knowledge_scores' in result_data:
+                cv_analysis = result_data.get('cv_analysis') or {}
+                stored = (result_data.get('knowledge_scores') or {}).get(
+                    'normalized_score', assessment.get('normalized_score', 0)
+                )
+                cv_scores.append(cv_analysis.get('overall_score', stored))
             
             # ESCO skill mappings
             if 'skill_mapping' in result_data:

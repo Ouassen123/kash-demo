@@ -2,9 +2,18 @@
 
 from __future__ import annotations
 
-from typing import Dict, List
-from fastapi import APIRouter, HTTPException
+import json
+import uuid
+from datetime import datetime
+from typing import Dict, List, Optional
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
+
+from src.core.auth import get_optional_user
+from src.core.database import get_db
+from src.models.assessment import UserAssessment
+from src.models.user import User
 
 from src.core.logging import get_logger
 from src.modules.habits.psychometric.scorer import PsychometricScorer
@@ -47,7 +56,11 @@ async def get_psychometric_dimensions():
 
 
 @router.post("/submit")
-async def submit_psychometric_questionnaire(request: PsychometricSubmitRequest):
+async def submit_psychometric_questionnaire(
+    request: PsychometricSubmitRequest,
+    current_user: Optional[User] = Depends(get_optional_user),
+    db: Session = Depends(get_db),
+):
     """Submit and score the psychometric questionnaire.
 
     Returns a comprehensive habits profile with:
@@ -63,7 +76,7 @@ async def submit_psychometric_questionnaire(request: PsychometricSubmitRequest):
     scorer = PsychometricScorer()
     profile = scorer.score_questionnaire([r.model_dump() for r in request.responses])
 
-    return {
+    result = {
         "overall_habits_score": profile.overall_habits_score,
         "discipline_level": profile.discipline_level,
         "routine_strength": profile.routine_strength,
@@ -77,3 +90,26 @@ async def submit_psychometric_questionnaire(request: PsychometricSubmitRequest):
         "habit_recommendations": profile.habit_recommendations,
         "recommendation": profile.recommendation,
     }
+
+    if current_user is not None:
+        now = datetime.utcnow()
+        payload = json.loads(json.dumps(result, default=float))
+        db.add(UserAssessment(
+            id=uuid.uuid4(),
+            user_id=current_user.id,
+            assessment_type="habits",
+            assessment_name="Habits Psychometric Questionnaire",
+            assessment_version="1.0",
+            status="completed",
+            raw_score=float(profile.overall_habits_score),
+            normalized_score=float(profile.overall_habits_score),
+            confidence_score=1.0,
+            input_data={"responses": [r.model_dump() for r in request.responses]},
+            result_data=payload,
+            created_at=now,
+            started_at=now,
+            completed_at=now,
+        ))
+        db.commit()
+
+    return result

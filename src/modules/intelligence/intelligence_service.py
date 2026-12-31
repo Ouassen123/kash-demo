@@ -66,6 +66,7 @@ class IntelligenceService:
                 'attitude': kash_score.attitude_score,
                 'abilities': kash_score.abilities_score,
                 'skills': kash_score.skills_score,
+                'habits': kash_score.habits_score,
                 'experience': kash_score.experience_score
             }
             
@@ -109,9 +110,9 @@ class IntelligenceService:
                 assessment_name='Comprehensive KASH Intelligence Assessment',
                 assessment_version='1.0',
                 status='completed',
-                raw_score=kash_score.overall_score,
-                normalized_score=kash_score.overall_score,
-                confidence_score=kash_score.confidence,
+                raw_score=float(kash_score.overall_score),
+                normalized_score=float(kash_score.overall_score),
+                confidence_score=float(kash_score.confidence),
                 input_data={
                     'industry': industry,
                     'career_goals': career_goals,
@@ -127,6 +128,7 @@ class IntelligenceService:
                         'attitude_score': kash_score.attitude_score,
                         'abilities_score': kash_score.abilities_score,
                         'skills_score': kash_score.skills_score,
+                        'habits_score': kash_score.habits_score,
                         'experience_score': kash_score.experience_score,
                         'confidence': kash_score.confidence,
                         'career_stage': kash_score.career_stage,
@@ -316,6 +318,7 @@ class IntelligenceService:
             'attitude': kash_score.get('attitude_score', kash_score.get('abilities_score', 0)),
             'abilities': kash_score.get('abilities_score', 0),
             'skills': kash_score.get('skills_score', 0),
+            'habits': kash_score.get('habits_score', 0),
             'experience': kash_score.get('experience_score', 0)
         }
         
@@ -470,6 +473,7 @@ class IntelligenceService:
             'attitude': [],
             'abilities': [],
             'skills': [],
+            'habits': [],
             # Experience is derived from the interview step and stored in user.profile_data.
             'experience': []
         }
@@ -492,6 +496,21 @@ class IntelligenceService:
                         'normalized_score': assessment.normalized_score or 0,
                         'confidence_score': assessment.confidence_score or 0,
                         'result_data': assessment.result_data or {},
+                        'created_at': assessment.created_at
+                    })
+                # The psychometric questionnaire is the Attitude (A) step in the
+                # journey; it is persisted under the 'habits' type. Feed the
+                # attitude group with it so the A domain is scored.
+                if assessment_type == 'habits' and 'overall_habits_score' in (assessment.result_data or {}):
+                    grouped_assessments['attitude'].append({
+                        'id': str(assessment.id),
+                        'assessment_name': assessment.assessment_name,
+                        'normalized_score': assessment.normalized_score or 0,
+                        'confidence_score': assessment.confidence_score or 0,
+                        'result_data': {
+                            **(assessment.result_data or {}),
+                            'overall_attitude_score': (assessment.result_data or {}).get('overall_habits_score', 0),
+                        },
                         'created_at': assessment.created_at
                     })
 

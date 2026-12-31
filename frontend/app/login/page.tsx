@@ -1,13 +1,11 @@
 'use client';
 
 import { useState, FormEvent } from 'react';
-import { useRouter } from 'next/navigation';
 import { setAuthUser } from '@/lib/auth-context';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://localhost:8000/api/v1';
 
 export default function LoginPage() {
-  const router = useRouter();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -42,7 +40,13 @@ export default function LoginPage() {
         is_active: true,
       }, token);
 
-      window.location.href = userObj.is_admin ? '/admin' : '/';
+      if (userObj.is_admin) {
+        window.location.href = '/admin';
+      } else if (data.needs_onboarding ?? data.is_new_user) {
+        window.location.href = '/onboarding';
+      } else {
+        window.location.href = '/';
+      }
     } catch (err: any) {
       setError(`Connexion échouée : ${err.message ?? 'Vérifiez vos identifiants'}`);
     } finally {
@@ -51,56 +55,63 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-[radial-gradient(circle_at_top,_rgba(91,129,255,0.25),_rgba(4,8,20,0.9))]">
-      <div className="w-full max-w-sm rounded-2xl border border-white/10 bg-white/5 p-8 space-y-6 backdrop-blur-xl shadow-panel animate-fade-in">
-        <div className="text-center space-y-2">
-          <h1 className="text-2xl font-bold gradient-text">KASH Platform</h1>
-          <p className="text-sm text-white/60">Connectez-vous pour accéder à votre espace</p>
+    <div className="min-h-screen flex items-center justify-center bg-[#f4f6fa] px-4">
+      <div className="w-full max-w-md">
+        <div className="rounded-t-2xl bg-gradient-to-r from-indigo-800 via-blue-800 to-blue-700 px-8 py-6 text-white">
+          <p className="text-[11px] uppercase tracking-[0.35em] text-blue-200">Plateforme d'évaluation</p>
+          <h1 className="mt-1 text-2xl font-bold">KASH Platform</h1>
+          <p className="mt-1 text-sm text-blue-100">Knowledge · Attitude · Skills · Habits</p>
         </div>
 
-        <form onSubmit={handleDevLogin} className="space-y-4">
-          <div className="space-y-2">
-            <label className="text-xs text-white/60 uppercase tracking-wider">Email</label>
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="dev.student@kash.local"
-              className="w-full rounded-xl border border-white/15 bg-white/5 px-4 py-3 text-sm text-white placeholder:text-white/30 focus:border-indigo-400/60 focus:outline-none"
-              required
-            />
-          </div>
-          <div className="space-y-2">
-            <label className="text-xs text-white/60 uppercase tracking-wider">Mot de passe</label>
-            <input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••"
-              className="w-full rounded-xl border border-white/15 bg-white/5 px-4 py-3 text-sm text-white placeholder:text-white/30 focus:border-indigo-400/60 focus:outline-none"
-            />
-          </div>
+        <div className="rounded-b-2xl border border-slate-200 border-t-0 bg-white p-8 space-y-6 shadow-panel">
+          <p className="text-sm text-slate-600">
+            Connectez-vous à votre espace étudiant. Si c'est votre première visite, un compte sera créé automatiquement.
+          </p>
 
-          {error && <p className="text-sm text-rose-300 bg-rose-500/10 rounded-xl px-3 py-2">{error}</p>}
+          <form onSubmit={handleDevLogin} className="space-y-4">
+            <div className="space-y-2">
+              <label className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Email institutionnel</label>
+              <input
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="prenom.nom@ecole.ma"
+                className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100"
+                required
+              />
+            </div>
+            <div className="space-y-2">
+              <label className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Mot de passe</label>
+              <input
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="••••••••"
+                className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100"
+              />
+            </div>
 
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full rounded-xl bg-gradient-to-r from-indigo-500 via-violet-500 to-aurora py-3 text-sm font-semibold text-white hover:opacity-90 transition disabled:opacity-60 shadow-lg"
-          >
-            {loading ? 'Connexion...' : 'Se connecter'}
-          </button>
-        </form>
+            {error && <p className="text-sm text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2">{error}</p>}
 
-        <div className="border-t border-white/10 pt-4">
-          <p className="text-xs text-white/40 text-center">Mode développement — pas de Firebase requis</p>
-          <div className="mt-3 flex flex-col gap-2">
-            <button onClick={() => setEmail('dev.student@kash.local')} className="rounded-xl border border-aurora/30 bg-aurora/5 px-3 py-2 text-xs text-aurora hover:bg-aurora/10 transition text-center">
-              → Candidat test : dev.student@kash.local
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full rounded-xl bg-indigo-700 py-3 text-sm font-semibold text-white hover:bg-indigo-600 transition disabled:opacity-60"
+            >
+              {loading ? 'Connexion...' : 'Se connecter / Créer mon compte'}
             </button>
-            <button onClick={() => setEmail('admin@kash.local')} className="rounded-xl border border-corail/30 bg-corail/5 px-3 py-2 text-xs text-corail hover:bg-corail/10 transition text-center">
-              → Admin test : admin@kash.local
-            </button>
+          </form>
+
+          <div className="border-t border-slate-200 pt-4">
+            <p className="text-xs text-slate-400 text-center">Comptes de démonstration</p>
+            <div className="mt-3 flex flex-col gap-2">
+              <button onClick={() => setEmail('dev.student@kash.local')} className="rounded-xl border border-teal-200 bg-teal-50 px-3 py-2 text-xs text-teal-700 hover:bg-teal-100 transition text-center">
+                → Étudiant test : dev.student@kash.local
+              </button>
+              <button onClick={() => setEmail('admin@kash.local')} className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700 hover:bg-rose-100 transition text-center">
+                → Administrateur : admin@kash.local
+              </button>
+            </div>
           </div>
         </div>
       </div>

@@ -139,7 +139,9 @@ class KASHScore(BaseModel):
     overall_score: float = Field(..., ge=0.0, le=100.0)
     knowledge_score: float = Field(..., ge=0.0, le=100.0)
     abilities_score: float = Field(..., ge=0.0, le=100.0)
+    attitude_score: float = Field(0.0, ge=0.0, le=100.0)
     skills_score: float = Field(..., ge=0.0, le=100.0)
+    habits_score: float = Field(0.0, ge=0.0, le=100.0)
     experience_score: float = Field(..., ge=0.0, le=100.0)
     confidence: float = Field(..., ge=0.0, le=1.0)
     career_stage: CareerStageEnum

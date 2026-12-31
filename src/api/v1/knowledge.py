@@ -174,6 +174,20 @@ async def upload_cv(
             cv_text=cv_text,
             cv_filename=file.filename
         )
+
+        # Save the CV to the training corpus (best-effort) so the model
+        # keeps learning from every student who uses the platform.
+        try:
+            ks = (assessment.result_data or {}).get('knowledge_scores', {})
+            _register_cv_in_corpus(
+                content=content,
+                filename=file.filename or "cv.pdf",
+                filiere=ks.get('predicted_filiere') or 'Autre',
+                cv_text=cv_text,
+                prefix=f"student_{user_id[:8]}_",
+            )
+        except Exception as corpus_err:
+            logger.warning(f"Could not save CV to training corpus: {corpus_err}")
         
         # Convert to response (same as analyze_cv endpoint)
         result_data = assessment.result_data or {}
@@ -707,76 +721,69 @@ async def predict_filiere(
     return result
 
 
-@router.post("/upload-training-cv")
-async def upload_training_cv(
-    file: UploadFile = File(...),
-    filiere: str = Form(...),
-    current_user: User = Depends(_require_admin),
-):
-    """
-    Upload a new CV PDF to add to the training corpus. Admin only.
+_SKILL_KEYWORDS = [
+    'python', 'java', 'javascript', 'react', 'node', 'typescript', 'c++', 'c#',
+    'sql', 'postgresql', 'mysql', 'mongodb', 'redis', 'docker', 'kubernetes',
+    'aws', 'azure', 'gcp', 'tensorflow', 'pytorch', 'scikit', 'pandas', 'numpy',
+    'matlab', 'simulink', 'scada', 'plc', 'autocad', 'solidworks', 'catia',
+    'ansys', 'abaqus', 'latex', 'excel', 'vba', 'tableau', 'powerbi',
+    'project', 'management', 'agile', 'scrum', 'kanban', 'lean', 'six sigma',
+    'iso', 'quality', 'maintenance', 'supply', 'logistics', 'erp', 'sap',
+    'arduino', 'raspberry', 'vhdl', 'verilog', 'fpga', 'embedded', 'pcb',
+    'machine learning', 'deep learning', 'nlp', 'data science', 'big data',
+    'html', 'css', 'flask', 'django', 'fastapi', 'spring', 'angular', 'vue',
+]
 
-    The CV is saved to the CV_DATA_DIR and registered in test_knowledge_results.json
-    with the specified filiere. After uploading, re-train the model to include the new CV.
+
+def _register_cv_in_corpus(
+    content: bytes,
+    filename: str,
+    filiere: str,
+    cv_text: str = "",
+    prefix: str = "",
+) -> dict:
+    """Save a CV file and register it in test_knowledge_results.json.
+
+    Shared by the admin training endpoint and by the student upload flow:
+    every CV analyzed on the platform enriches the model's corpus so it
+    can be re-trained over time.
     """
     from src.modules.knowledge.ml.knowledge_model import RESULTS_PATH
-
-    if not file.filename or not file.filename.lower().endswith('.pdf'):
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Only PDF files are accepted."
-        )
 
     cv_data_dir = os.path.join(os.path.dirname(RESULTS_PATH), "cv_uploads")
     os.makedirs(cv_data_dir, exist_ok=True)
 
-    safe_name = file.filename.replace(" ", "_")
+    safe_name = f"{prefix}{filename.replace(' ', '_')}"
     save_path = os.path.join(cv_data_dir, safe_name)
 
-    content = await file.read()
+    # Avoid clobbering an existing file with the same name
+    if os.path.exists(save_path):
+        stem, ext = os.path.splitext(safe_name)
+        safe_name = f"{stem}_{uuid.uuid4().hex[:8]}{ext}"
+        save_path = os.path.join(cv_data_dir, safe_name)
+
     with open(save_path, 'wb') as f:
         f.write(content)
 
-    # Extract text from PDF to get skills/education
-    try:
-        from pypdf import PdfReader
-        import io as _io
-        reader = PdfReader(_io.BytesIO(content))
-        pages = [page.extract_text() or '' for page in reader.pages]
-        cv_text = '\n'.join(pages)
-    except Exception:
-        cv_text = ''
+    if not cv_text:
+        try:
+            from pypdf import PdfReader
+            import io as _io
+            reader = PdfReader(_io.BytesIO(content))
+            pages = [page.extract_text() or '' for page in reader.pages]
+            cv_text = '\n'.join(pages)
+        except Exception:
+            cv_text = ''
 
-    # Simple skill extraction from text
-    skill_keywords = [
-        'python', 'java', 'javascript', 'react', 'node', 'typescript', 'c++', 'c#',
-        'sql', 'postgresql', 'mysql', 'mongodb', 'redis', 'docker', 'kubernetes',
-        'aws', 'azure', 'gcp', 'tensorflow', 'pytorch', 'scikit', 'pandas', 'numpy',
-        'matlab', 'simulink', 'scada', 'plc', 'autocad', 'solidworks', 'catia',
-        'ansys', 'abaqus', 'latex', 'excel', 'vba', 'tableau', 'powerbi',
-        'project', 'management', 'agile', 'scrum', 'kanban', 'lean', 'six sigma',
-        'iso', 'quality', 'maintenance', 'supply', 'logistics', 'erp', 'sap',
-        'arduino', 'raspberry', 'vhdl', 'verilog', 'fpga', 'embedded', 'pcb',
-        'machine learning', 'deep learning', 'nlp', 'data science', 'big data',
-        'html', 'css', 'flask', 'django', 'fastapi', 'spring', 'angular', 'vue',
-    ]
     cv_lower = cv_text.lower()
-    extracted_skills = [kw for kw in skill_keywords if kw in cv_lower]
+    extracted_skills = [kw for kw in _SKILL_KEYWORDS if kw in cv_lower]
 
-    # Load existing results
     cv_results = []
     if os.path.exists(RESULTS_PATH):
         with open(RESULTS_PATH, 'r', encoding='utf-8') as f:
             cv_results = json.load(f)
 
-    # Check if CV already exists (by filename)
-    existing_idx = None
-    for i, r in enumerate(cv_results):
-        if r.get('filename') == safe_name:
-            existing_idx = i
-            break
-
-    new_entry = {
+    cv_results.append({
         'filename': safe_name,
         'filiere': filiere,
         'normalized_score': 0.0,
@@ -789,27 +796,49 @@ async def upload_training_cv(
         'top_matches': [],
         'knn_raw': 0.0,
         'path': save_path,
-    }
-
-    if existing_idx is not None:
-        cv_results[existing_idx] = new_entry
-        action = 'updated'
-    else:
-        cv_results.append(new_entry)
-        action = 'added'
+    })
 
     with open(RESULTS_PATH, 'w', encoding='utf-8') as f:
         json.dump(cv_results, f, ensure_ascii=False, indent=2)
 
     return {
-        'status': 'success',
-        'action': action,
         'filename': safe_name,
         'filiere': filiere,
         'skills_extracted': extracted_skills,
-        'n_skills': len(extracted_skills),
         'total_cvs': len(cv_results),
-        'message': f'CV "{safe_name}" {action} to training corpus with filiere "{filiere}". Re-train the model to include this CV.'
+    }
+
+
+@router.post("/upload-training-cv")
+async def upload_training_cv(
+    file: UploadFile = File(...),
+    filiere: str = Form(...),
+    current_user: User = Depends(_require_admin),
+):
+    """
+    Upload a new CV PDF to add to the training corpus. Admin only.
+
+    The CV is saved to the CV_DATA_DIR and registered in test_knowledge_results.json
+    with the specified filiere. After uploading, re-train the model to include the new CV.
+    """
+    if not file.filename or not file.filename.lower().endswith('.pdf'):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Only PDF files are accepted."
+        )
+
+    content = await file.read()
+    entry = _register_cv_in_corpus(content=content, filename=file.filename, filiere=filiere)
+
+    return {
+        'status': 'success',
+        'action': 'added',
+        'filename': entry['filename'],
+        'filiere': filiere,
+        'skills_extracted': entry['skills_extracted'],
+        'n_skills': len(entry['skills_extracted']),
+        'total_cvs': entry['total_cvs'],
+        'message': f'CV "{entry["filename"]}" added to training corpus with filiere "{filiere}". Re-train the model to include this CV.'
     }
 
 

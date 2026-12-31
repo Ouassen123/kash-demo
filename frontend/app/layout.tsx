@@ -20,7 +20,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={`${spaceGrotesk.variable} ${jetBrains.variable}`}>
-      <body className="bg-midnight text-white antialiased">
+      <body className="bg-[#f4f6fa] text-slate-900 antialiased">
         <Script id="suppress-metamask-extension-error" strategy="beforeInteractive">
           {`(function () {
   try {
@@ -49,7 +49,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         </Script>
         <QueryProvider>
           <AuthProvider>
-            <div className="min-h-screen bg-[radial-gradient(circle_at_top,_rgba(91,129,255,0.25),_rgba(4,8,20,0.9))]">
+            <div className="min-h-screen bg-[radial-gradient(circle_at_top,_rgba(59,130,246,0.10),_rgba(244,246,250,0.95))]">
               <TopNav />
               {children}
               <AssistantPopup />

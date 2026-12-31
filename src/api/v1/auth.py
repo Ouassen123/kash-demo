@@ -258,6 +258,7 @@ async def dev_token(
     is_admin_email = email == "admin@kash.local"
 
     user = db.query(User).filter(User.email == email).first()
+    is_new_user = user is None
     if not user:
         user = User(
             firebase_uid=f"dev-{email}",
@@ -276,6 +277,11 @@ async def dev_token(
         user.is_admin = True
         db.commit()
 
+    profile = user.profile_data or {}
+    needs_onboarding = not is_admin_email and (
+        not user.first_name or not profile.get("cv_uploaded")
+    )
+
     secret = settings.secret_key or "kash-secret-key-change-in-production"
     token = jose_jwt.encode(
         {"sub": str(user.id), "exp": datetime.utcnow() + timedelta(hours=24)},
@@ -284,6 +290,8 @@ async def dev_token(
     return {
         "access_token": token,
         "token_type": "bearer",
+        "is_new_user": is_new_user,
+        "needs_onboarding": needs_onboarding,
         "user": {
             "id": str(user.id),
             "email": user.email,

@@ -275,6 +275,16 @@ async def get_current_user(
     return await auth_service.get_current_user(credentials)
 
 
+async def get_optional_user(
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(security),
+    db: Session = Depends(get_db)
+) -> Optional[User]:
+    """FastAPI dependency returning the authenticated user, or None when no credentials are sent."""
+    if credentials is None:
+        return None
+    return await AuthService(db).get_current_user(credentials)
+
+
 async def get_auth_service(db: Session = Depends(get_db)) -> AuthService:
     """Get authentication service instance."""
     return AuthService(db)

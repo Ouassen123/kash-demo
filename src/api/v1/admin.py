@@ -33,6 +33,8 @@ class CandidateProfile(BaseModel):
     knowledge_score: float
     abilities_score: float
     skills_score: float
+    habits_score: float
+    phone: Optional[str]
     last_assessment_at: Optional[str]
 
 class CandidateUpdate(BaseModel):
@@ -76,20 +78,38 @@ def _build_candidate(user: User, db: Session) -> dict:
 
     total = len(assessments)
     last_at = None
-    kash = abilities = knowledge = skills = 0.0
+    kash = abilities = knowledge = skills = habits = 0.0
 
     for a in assessments:
         if a.assessment_type == 'knowledge':
             knowledge = max(knowledge, float(a.normalized_score or 0))
-        elif a.assessment_type == 'abilities':
+        elif a.assessment_type in ('abilities', 'habits'):
+            # The psychometric questionnaire is stored under 'habits' but is the
+            # Attitude (A) step in the student journey.
             abilities = max(abilities, float(a.normalized_score or 0))
         elif a.assessment_type == 'skills':
             skills = max(skills, float(a.normalized_score or 0))
+        elif a.assessment_type == 'intelligence':
+            kash = max(kash, float(a.normalized_score or 0))
+
+    # Habits (H) = webcam interview stored in profile_data
+    profile = user.profile_data or {}
+    if isinstance(profile, dict):
+        interview = profile.get('interview')
+        answers = interview.get('answers') if isinstance(interview, dict) else None
+        if isinstance(answers, list) and any(str(x or '').strip() for x in answers):
+            text = ' '.join(str(x or '').strip() for x in answers)
+            words = len([w for w in text.split() if w.strip()])
+            habits = round(min(100.0, (words / 220.0) * 100.0), 1)
+        phone = profile.get('phone')
+    else:
+        phone = None
 
     if assessments:
         latest = max(assessments, key=lambda x: x.created_at)
         last_at = latest.created_at.isoformat()
-        kash = round((knowledge * 0.3 + abilities * 0.4 + skills * 0.3), 1)
+        if not kash:
+            kash = round((knowledge * 0.25 + abilities * 0.25 + skills * 0.25 + habits * 0.25), 1)
 
     return {
         "id": str(user.id),
@@ -104,6 +124,8 @@ def _build_candidate(user: User, db: Session) -> dict:
         "knowledge_score": round(knowledge, 1),
         "abilities_score": round(abilities, 1),
         "skills_score": round(skills, 1),
+        "habits_score": habits,
+        "phone": phone,
         "last_assessment_at": last_at,
     }
 
