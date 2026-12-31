@@ -49,7 +49,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         </Script>
         <QueryProvider>
           <AuthProvider>
-            <div className="min-h-screen bg-[radial-gradient(circle_at_top,_rgba(59,130,246,0.10),_rgba(244,246,250,0.95))]">
+            <div className="min-h-screen bg-[#f4f6fa]">
               <TopNav />
               {children}
               <AssistantPopup />

@@ -156,7 +156,7 @@ export default function ProfilePage() {
   const initials = (profile?.display_name ?? user.email).slice(0, 2).toUpperCase();
 
   return (
-    <main className="min-h-screen bg-[radial-gradient(circle_at_top,_rgba(91,129,255,0.25),_rgba(4,8,20,0.9))] px-4 py-10">
+    <main className="min-h-screen bg-[#f4f6fa] px-4 py-10">
       <div className="mx-auto max-w-2xl space-y-6">
         <div className="flex items-center gap-3">
           <Link href="/" className="text-sm text-white/50 hover:text-white transition">← Dashboard</Link>
@@ -168,7 +168,7 @@ export default function ProfilePage() {
             {avatarUrl ? (
               <img src={avatarUrl} alt="Photo de profil" className="h-16 w-16 rounded-full object-cover shadow-lg ring-2 ring-indigo-200" />
             ) : (
-              <div className="flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-indigo-500 via-violet-500 to-aurora text-xl font-bold text-white shadow-lg">
+              <div className="flex h-16 w-16 items-center justify-center rounded-full bg-[#16324f] text-xl font-bold text-white shadow-md">
                 {initials}
               </div>
             )}

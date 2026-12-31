@@ -18,18 +18,19 @@ export function TopNav() {
     : '?';
 
   return (
-    <header className="sticky top-0 z-30 border-b border-white/10 bg-[#040814]/90 backdrop-blur-md">
+    <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur-md shadow-[0_1px_2px_rgba(15,23,42,0.05)]">
       <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 lg:px-0">
         <Link href="/" className="flex items-center gap-2">
-          <span className="text-sm font-bold tracking-wider gradient-text">KASH</span>
-          <span className="hidden text-xs text-white/40 sm:inline">Intelligence Platform</span>
+          <span className="flex h-7 w-7 items-center justify-center rounded-md bg-[#16324f] text-xs font-bold text-white">K</span>
+          <span className="text-sm font-bold tracking-wider text-[#16324f]">KASH</span>
+          <span className="hidden text-xs text-slate-400 sm:inline">Intelligence Platform</span>
         </Link>
 
         <nav className="flex items-center gap-2">
           {!loading && user?.is_admin && (
             <Link
               href="/admin"
-              className="flex items-center gap-1.5 rounded-full border border-amber-400/30 bg-amber-500/10 px-3 py-1.5 text-xs font-medium text-amber-300 hover:bg-amber-500/20 transition"
+              className="flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-medium text-amber-700 hover:bg-amber-100 transition"
             >
               <Shield size={12} /> Admin
             </Link>
@@ -38,47 +39,47 @@ export function TopNav() {
           {!loading && !user?.is_admin && (
             <Link
               href="/kash/start"
-              className="rounded-full bg-gradient-to-r from-indigo-500 via-violet-500 to-aurora px-4 py-1.5 text-xs font-semibold text-white hover:opacity-90 transition shadow-lg"
+              className="rounded-lg bg-blue-700 px-4 py-1.5 text-xs font-semibold text-white hover:bg-blue-600 transition shadow-sm"
             >
               Démarrer KASH
             </Link>
           )}
 
           {loading ? (
-            <div className="h-8 w-24 animate-pulse rounded-full bg-white/10" />
+            <div className="h-8 w-24 animate-pulse rounded-lg bg-slate-100" />
           ) : user ? (
             <div className="relative">
               <button
                 onClick={() => setMenuOpen((v) => !v)}
-                className="flex items-center gap-2 rounded-full border border-white/15 px-3 py-1.5 hover:bg-white/10 transition"
+                className="flex items-center gap-2 rounded-lg border border-slate-300 px-3 py-1.5 hover:bg-slate-50 transition"
               >
-                <div className="flex h-5 w-5 items-center justify-center rounded-full bg-gradient-to-br from-indigo-500 via-violet-500 to-aurora text-[10px] font-bold text-white">
+                <div className="flex h-5 w-5 items-center justify-center rounded-full bg-[#16324f] text-[10px] font-bold text-white">
                   {initials}
                 </div>
-                <span className="text-xs text-white/80 hidden sm:inline">
+                <span className="text-xs text-slate-700 hidden sm:inline">
                   {user.display_name ?? user.email.split('@')[0]}
                 </span>
                 {user.is_admin && (
-                  <span className="text-[9px] text-amber-300 hidden sm:inline">· Admin</span>
+                  <span className="text-[9px] text-amber-600 hidden sm:inline">· Admin</span>
                 )}
-                <ChevronDown size={12} className="text-white/40" />
+                <ChevronDown size={12} className="text-slate-400" />
               </button>
 
               {menuOpen && (
                 <>
                   <div className="fixed inset-0 z-10" onClick={() => setMenuOpen(false)} />
-                  <div className="absolute right-0 top-full mt-2 z-20 w-48 rounded-xl border border-white/10 bg-[#0a0f1e] shadow-2xl overflow-hidden">
-                    <div className="px-4 py-3 border-b border-white/10">
-                      <p className="text-xs font-medium text-white truncate">{user.display_name ?? user.email.split('@')[0]}</p>
-                      <p className="text-[10px] text-white/40 truncate">{user.email}</p>
+                  <div className="absolute right-0 top-full mt-2 z-20 w-48 rounded-xl border border-slate-200 bg-white shadow-lg overflow-hidden animate-fade-in">
+                    <div className="px-4 py-3 border-b border-slate-100">
+                      <p className="text-xs font-medium text-slate-900 truncate">{user.display_name ?? user.email.split('@')[0]}</p>
+                      <p className="text-[10px] text-slate-500 truncate">{user.email}</p>
                       {user.is_admin && (
-                        <span className="mt-1 inline-block text-[9px] text-amber-300 bg-amber-500/10 rounded px-1.5 py-0.5">🛡 Admin</span>
+                        <span className="mt-1 inline-block text-[9px] text-amber-700 bg-amber-50 rounded px-1.5 py-0.5">🛡 Admin</span>
                       )}
                     </div>
                     <Link
                       href="/profile"
                       onClick={() => setMenuOpen(false)}
-                      className="flex items-center gap-2 px-4 py-2.5 text-xs text-white/70 hover:bg-white/5 hover:text-white transition"
+                      className="flex items-center gap-2 px-4 py-2.5 text-xs text-slate-700 hover:bg-slate-50 transition"
                     >
                       Mon profil
                     </Link>
@@ -86,14 +87,14 @@ export function TopNav() {
                       <Link
                         href="/admin"
                         onClick={() => setMenuOpen(false)}
-                        className="flex items-center gap-2 px-4 py-2.5 text-xs text-amber-300 hover:bg-amber-500/10 transition"
+                        className="flex items-center gap-2 px-4 py-2.5 text-xs text-amber-700 hover:bg-amber-50 transition"
                       >
                         <Shield size={12} /> Dashboard Admin
                       </Link>
                     )}
                     <button
                       onClick={() => { setMenuOpen(false); logout(); }}
-                      className="flex w-full items-center gap-2 px-4 py-2.5 text-xs text-rose-300 hover:bg-rose-500/10 transition border-t border-white/10"
+                      className="flex w-full items-center gap-2 px-4 py-2.5 text-xs text-rose-600 hover:bg-rose-50 transition border-t border-slate-100"
                     >
                       <LogOut size={12} /> Se déconnecter
                     </button>
@@ -104,7 +105,7 @@ export function TopNav() {
           ) : (
             <Link
               href="/login"
-              className="rounded-full border border-white/20 px-3 py-1.5 text-xs text-white/70 hover:bg-white/10 transition"
+              className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs text-slate-700 hover:bg-slate-50 transition"
             >
               Connexion
             </Link>

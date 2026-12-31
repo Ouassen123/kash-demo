@@ -56,11 +56,11 @@ export default function DashboardPage() {
 
   return (
     <main className="mx-auto flex max-w-6xl flex-col gap-8 px-4 py-10 lg:px-0">
-      <div className="relative flex items-center justify-between overflow-hidden rounded-2xl border border-indigo-400/30 bg-gradient-to-r from-indigo-500/20 via-violet-500/15 to-aurora/10 px-6 py-5 animate-fade-in">
-        <div className="absolute inset-0 opacity-40" style={{ background: 'radial-gradient(ellipse at left, rgba(91,129,255,0.3), transparent 60%)' }} />
-        <div className="relative z-10">
-          <p className="text-xs uppercase tracking-[0.3em] text-indigo-300/80">KASH Assessment</p>
-          <p className="text-xl font-bold text-white mt-1">Passer les 4 tests KASH</p>
+      <div className="relative flex items-center justify-between overflow-hidden rounded-2xl border border-slate-200 bg-white px-6 py-5 animate-fade-up">
+        <div className="absolute left-0 top-0 h-full w-1.5 bg-[#16324f]" />
+        <div className="relative z-10 pl-2">
+          <p className="text-xs uppercase tracking-[0.3em] text-slate-500">KASH Assessment</p>
+          <p className="text-xl font-bold text-[#16324f] mt-1">Passer les 4 tests KASH</p>
           <div className="flex items-center gap-2 mt-2 text-sm text-white/70">
             <span className="badge badge-knowledge">Knowledge</span>
             <span className="text-white/30">→</span>

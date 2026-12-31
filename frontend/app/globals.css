@@ -4,10 +4,16 @@
 
 :root {
   color-scheme: light;
+  --navy: #16324f;
+  --primary: #1d4ed8;
 }
 
 * {
   box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
 }
 
 body {
@@ -18,19 +24,21 @@ body {
 }
 
 .glass-panel {
-  @apply bg-white border border-slate-200 rounded-3xl shadow-panel;
+  @apply bg-white border border-slate-200 rounded-2xl;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
 }
 
 .glass-card {
-  @apply bg-white border border-slate-200 rounded-2xl;
+  @apply bg-white border border-slate-200 rounded-xl;
+  transition: box-shadow 0.2s ease, transform 0.2s ease;
 }
 
 .section-heading {
-  @apply text-sm uppercase tracking-[0.3em] text-slate-500 mb-4;
+  @apply text-xs uppercase tracking-[0.25em] text-slate-500 mb-4;
 }
 
 .gradient-text {
-  @apply bg-clip-text text-transparent bg-gradient-to-r from-indigo-700 via-blue-600 to-teal-600;
+  color: var(--navy);
 }
 
 /* Domain-colored card accents */
@@ -83,7 +91,7 @@ body {
   @apply flex items-center justify-center rounded-full font-bold text-xs transition-all;
 }
 .step-dot-active {
-  @apply bg-indigo-600 text-white shadow-glow scale-110;
+  @apply bg-blue-700 text-white scale-110 ring-4 ring-blue-100;
 }
 .step-dot-done {
   @apply bg-emerald-600 text-white;
@@ -94,13 +102,52 @@ body {
 
 /* Colored button */
 .btn-primary {
-  @apply inline-flex items-center gap-2 rounded-full bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-500 transition shadow-lg;
+  @apply inline-flex items-center gap-2 rounded-lg bg-blue-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-600 transition shadow-sm;
 }
 .btn-ghost {
-  @apply inline-flex items-center gap-2 rounded-full border border-slate-300 px-4 py-2 text-sm text-slate-700 hover:bg-slate-100 transition;
+  @apply inline-flex items-center gap-2 rounded-lg border border-slate-300 px-4 py-2 text-sm text-slate-700 hover:bg-slate-100 hover:border-slate-400 transition;
 }
 .btn-gradient {
-  @apply inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-indigo-600 via-blue-600 to-teal-500 px-6 py-2.5 text-sm font-semibold text-white hover:opacity-90 transition shadow-lg;
+  @apply inline-flex items-center gap-2 rounded-lg bg-blue-700 px-6 py-2.5 text-sm font-semibold text-white hover:bg-blue-600 transition shadow-sm;
+}
+
+/* ────────────────────────────────────────────────────────────
+   Animations — entrées en douceur + survols
+   ──────────────────────────────────────────────────────────── */
+@keyframes kash-fade-up {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.animate-fade-up {
+  animation: kash-fade-up 0.55s cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+
+.delay-100 { animation-delay: 0.1s; }
+.delay-200 { animation-delay: 0.2s; }
+.delay-300 { animation-delay: 0.3s; }
+.delay-400 { animation-delay: 0.4s; }
+.delay-500 { animation-delay: 0.5s; }
+
+/* Révélation au scroll (activée par IntersectionObserver via .reveal-in) */
+.reveal {
+  opacity: 0;
+  transform: translateY(18px);
+  transition: opacity 0.55s ease, transform 0.55s cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+.reveal-in {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* Élévation au survol */
+.lift {
+  transition: box-shadow 0.25s ease, transform 0.25s ease, border-color 0.25s ease;
+}
+.lift:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 10px 30px -12px rgba(15, 23, 42, 0.18);
+  border-color: #c7d2fe;
 }
 
 /* ────────────────────────────────────────────────────────────

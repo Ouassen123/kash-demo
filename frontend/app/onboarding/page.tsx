@@ -54,7 +54,7 @@ export default function OnboardingPage() {
   return (
     <div className="min-h-screen flex items-center justify-center bg-[#f4f6fa] px-4 py-10">
       <div className="w-full max-w-lg">
-        <div className="rounded-t-2xl bg-gradient-to-r from-indigo-800 via-blue-800 to-blue-700 px-8 py-6 text-white">
+        <div className="rounded-t-2xl bg-[#16324f] px-8 py-6 text-white">
           <p className="text-[11px] uppercase tracking-[0.35em] text-blue-200">Inscription étudiant</p>
           <h1 className="mt-1 text-2xl font-bold">Crée ton profil ingénieur</h1>
           <p className="mt-1 text-sm text-blue-100">
