@@ -255,7 +255,7 @@ async def dev_token(
     from datetime import datetime, timedelta
 
     email = payload.get("email", "dev.student@kash.local")
-    is_admin_email = email == "admin@kash.local"
+    is_admin_email = email in ("admin@kash.local", "admin@kash.com")
 
     user = db.query(User).filter(User.email == email).first()
     is_new_user = user is None

@@ -223,7 +223,8 @@ class KnowledgeService:
             # Run NLP analysis (no persistence here)
             cv_analysis = self.cv_analyzer.analyze_cv(cv_text, user_id=user_id, persist=False)
             
-            # Predict filiere using the trained ML model
+            # Predict filiere using the trained ML model, with a keyword-based
+            # fallback whenever the model is unavailable or fails.
             ml_filiere_result = None
             try:
                 from src.modules.knowledge.ml.knowledge_model import get_knowledge_model, _TECH_KEYWORDS
@@ -235,37 +236,39 @@ class KnowledgeService:
                                     f"(confidence: {ml_filiere_result.get('confidence')})")
                     except Exception as pred_err:
                         logger.warning(f"ML model predict() failed (version incompatibility?), using keyword fallback: {pred_err}")
-                        # Fallback: keyword-based domain detection
-                        cv_lower = cv_text.lower()
-                        tech_domains = {}
-                        for domain, keywords in _TECH_KEYWORDS.items():
-                            hits = sum(1 for kw in keywords if kw in cv_lower)
-                            if hits > 0:
-                                tech_domains[domain] = hits
-                        detected_skills = []
-                        for domain, keywords in _TECH_KEYWORDS.items():
-                            for kw in keywords:
-                                if kw in cv_lower and kw not in detected_skills:
-                                    detected_skills.append(kw)
-                        # Map domain to filiere name
-                        domain_to_filiere = {
-                            'electrical': 'Génie Électrique',
-                            'mechanical': 'Génie Mécanique',
-                            'quality': 'Qualité & Maintenance (QMSI)',
-                            'logistics': 'Logistique',
-                            'management': 'Génie Industriel',
-                            'software': 'Génie Industriel',
-                        }
-                        sorted_domains = sorted(tech_domains.items(), key=lambda x: x[1], reverse=True)
-                        predicted = domain_to_filiere.get(sorted_domains[0][0], 'Génie Industriel') if sorted_domains else 'Unknown'
-                        ml_filiere_result = {
-                            'predicted_filiere': predicted,
-                            'probabilities': [{'filiere': domain_to_filiere.get(d, d), 'probability': h / max(sum(tech_domains.values()), 1)} for d, h in sorted_domains[:5]],
-                            'confidence': 'medium' if sorted_domains else 'low',
-                            'detected_tech_domains': tech_domains,
-                            'detected_skills': detected_skills[:20],
-                        }
-                        logger.info(f"Keyword fallback filiere: {predicted} (domains: {tech_domains})")
+
+                if ml_filiere_result is None:
+                    # Keyword-based domain detection — also used while the ML
+                    # model has not been trained yet.
+                    cv_lower = cv_text.lower()
+                    tech_domains = {}
+                    for domain, keywords in _TECH_KEYWORDS.items():
+                        hits = sum(1 for kw in keywords if kw in cv_lower)
+                        if hits > 0:
+                            tech_domains[domain] = hits
+                    detected_skills = []
+                    for domain, keywords in _TECH_KEYWORDS.items():
+                        for kw in keywords:
+                            if kw in cv_lower and kw not in detected_skills:
+                                detected_skills.append(kw)
+                    domain_to_filiere = {
+                        'electrical': 'Génie Électrique',
+                        'mechanical': 'Génie Mécanique',
+                        'quality': 'Qualité & Maintenance (QMSI)',
+                        'logistics': 'Logistique',
+                        'management': 'Génie Industriel',
+                        'software': 'Génie Industriel',
+                    }
+                    sorted_domains = sorted(tech_domains.items(), key=lambda x: x[1], reverse=True)
+                    predicted = domain_to_filiere.get(sorted_domains[0][0], 'Génie Industriel') if sorted_domains else 'Unknown'
+                    ml_filiere_result = {
+                        'predicted_filiere': predicted,
+                        'probabilities': [{'filiere': domain_to_filiere.get(d, d), 'probability': h / max(sum(tech_domains.values()), 1)} for d, h in sorted_domains[:5]],
+                        'confidence': 'medium' if sorted_domains else 'low',
+                        'detected_tech_domains': tech_domains,
+                        'detected_skills': detected_skills[:20],
+                    }
+                    logger.info(f"Keyword fallback filiere: {predicted} (domains: {tech_domains})")
             except Exception as e:
                 logger.warning(f"Filiere detection completely failed, continuing without it: {e}")
             

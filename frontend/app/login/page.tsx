@@ -65,7 +65,7 @@ export default function LoginPage() {
 
         <div className="rounded-b-2xl border border-slate-200 border-t-0 bg-white p-8 space-y-6 shadow-panel">
           <p className="text-sm text-slate-600">
-            Connectez-vous à votre espace étudiant. Si c'est votre première visite, un compte sera créé automatiquement.
+            Connectez-vous à votre espace étudiant pour retrouver vos tests et votre score KASH.
           </p>
 
           <form onSubmit={handleDevLogin} className="space-y-4">
@@ -98,20 +98,17 @@ export default function LoginPage() {
               disabled={loading}
               className="w-full rounded-xl bg-indigo-700 py-3 text-sm font-semibold text-white hover:bg-indigo-600 transition disabled:opacity-60"
             >
-              {loading ? 'Connexion...' : 'Se connecter / Créer mon compte'}
+              {loading ? 'Connexion...' : 'Se connecter'}
             </button>
           </form>
 
-          <div className="border-t border-slate-200 pt-4">
-            <p className="text-xs text-slate-400 text-center">Comptes de démonstration</p>
-            <div className="mt-3 flex flex-col gap-2">
-              <button onClick={() => setEmail('dev.student@kash.local')} className="rounded-xl border border-teal-200 bg-teal-50 px-3 py-2 text-xs text-teal-700 hover:bg-teal-100 transition text-center">
-                → Étudiant test : dev.student@kash.local
-              </button>
-              <button onClick={() => setEmail('admin@kash.local')} className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700 hover:bg-rose-100 transition text-center">
-                → Administrateur : admin@kash.local
-              </button>
-            </div>
+          <div className="border-t border-slate-200 pt-4 text-center">
+            <p className="text-sm text-slate-500">
+              Pas encore de compte ?{' '}
+              <a href="/register" className="font-semibold text-indigo-700 hover:underline">
+                Inscrivez-vous
+              </a>
+            </p>
           </div>
         </div>
       </div>

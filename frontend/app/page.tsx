@@ -12,6 +12,8 @@ import { InsightsPanel } from '@/components/dashboard/insights-panel';
 import { RecommendationsPanel } from '@/components/dashboard/recommendations-panel';
 import { AssessmentActivityTimeline } from '@/components/dashboard/assessment-activity';
 import { SkillsHighlightsPanel } from '@/components/dashboard/skills-highlights';
+import { LandingPage } from '@/components/landing/landing-page';
+import { useAuth } from '@/lib/auth-context';
 
 const TrendChart = dynamic(
   () => import('@/components/dashboard/trend-chart'),
@@ -32,6 +34,7 @@ function Skeleton() {
 }
 
 export default function DashboardPage() {
+  const { user, loading: authLoading } = useAuth();
   const [viewModel, setViewModel] = useState<DashboardViewModel>(buildDashboardViewModel());
   const [loading, setLoading] = useState(true);
 
@@ -41,6 +44,9 @@ export default function DashboardPage() {
       .catch(() => {})
       .finally(() => setLoading(false));
   }, []);
+
+  if (authLoading) return null;
+  if (!user) return <LandingPage />;
 
   if (loading) return (
     <main className="mx-auto flex max-w-6xl flex-col gap-8 px-4 py-10 lg:px-0">
@@ -56,13 +62,13 @@ export default function DashboardPage() {
           <p className="text-xs uppercase tracking-[0.3em] text-indigo-300/80">KASH Assessment</p>
           <p className="text-xl font-bold text-white mt-1">Passer les 4 tests KASH</p>
           <div className="flex items-center gap-2 mt-2 text-sm text-white/70">
-            <span className="badge badge-abilities">Attitude</span>
-            <span className="text-white/30">→</span>
             <span className="badge badge-knowledge">Knowledge</span>
             <span className="text-white/30">→</span>
-            <span className="badge badge-habits">Entretien</span>
+            <span className="badge badge-abilities">Attitude</span>
             <span className="text-white/30">→</span>
             <span className="badge badge-skills">Skills</span>
+            <span className="text-white/30">→</span>
+            <span className="badge badge-habits">Habits</span>
           </div>
         </div>
         <Link
