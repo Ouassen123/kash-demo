@@ -21,9 +21,9 @@ import { HabitsResultsView } from './HabitsResultsView';
 import { CameraMonitor } from './CameraMonitor';
 
 const interviewQuestions = [
-  { id: 'q1', question_text: 'Présente ton objectif académique ou professionnel principal.' },
-  { id: 'q2', question_text: 'Décris un défi que tu as résolu et ce que tu as appris.' },
-  { id: 'q3', question_text: 'Quelles compétences veux-tu améliorer dans les 3 prochains mois ?' },
+  { id: 'q1', question_text: 'Présente-toi en français : ton parcours, ta formation et un projet marquant.' },
+  { id: 'q2', question_text: 'Quels sont tes objectifs pour les 5 prochaines années ?' },
+  { id: 'q3', question_text: 'Quel poste vises-tu, et dans quel domaine ?' },
 ];
 
 type InterviewQuestionState = HabitsInterviewAnswer & {
@@ -375,20 +375,33 @@ export function KashJourneyRunner() {
       }
       try {
         const token = localStorage.getItem('kash_token');
-        if (!token) return;
+        if (!token) {
+          void loadPracticalChallenges(null);
+          return;
+        }
         const headers = { Authorization: `Bearer ${token}` };
         const listRes = await fetch(`${API_BASE_URL}/knowledge/assessments?limit=1`, { headers });
-        if (!listRes.ok) return;
+        if (!listRes.ok) {
+          void loadPracticalChallenges(null);
+          return;
+        }
         const list = await listRes.json();
         const latest = Array.isArray(list) ? list[0] : null;
-        if (!latest?.assessment_id) return;
+        if (!latest?.assessment_id) {
+          void loadPracticalChallenges(null);
+          return;
+        }
         const detailRes = await fetch(`${API_BASE_URL}/knowledge/assessments/${latest.assessment_id}`, { headers });
-        if (!detailRes.ok) return;
+        if (!detailRes.ok) {
+          void loadPracticalChallenges(null);
+          return;
+        }
         const detail = await detailRes.json();
         applyResult(detail);
         localStorage.setItem('kash_knowledge_result', JSON.stringify(detail));
       } catch {
         // no previous CV — student can upload one in step 1
+        void loadPracticalChallenges(null);
       }
     };
     void restore();
@@ -600,13 +613,16 @@ export function KashJourneyRunner() {
           <p className="text-sm uppercase tracking-[0.3em] text-mist/70">KASH full journey</p>
           <h1 className="text-2xl font-bold text-white mt-2">Passer les 4 tests KASH avant le résultat final</h1>
           <p className="text-sm text-white/70 mt-2">
-            Ordre du parcours : Knowledge (analyse CV) → Attitude (20 questions) → Skills (exercice de ton domaine) → Habits (entretien caméra) → Résultat KASH.
+            Tu peux commencer par le test que tu veux — ordre recommandé : Knowledge (analyse CV) → Attitude (20 questions) → Skills (exercice de ton domaine) → Habits (entretien caméra) → Résultat KASH.
           </p>
         </div>
         <span className="rounded-full border border-white/20 bg-white/5 px-4 py-1 text-xs text-white/80">
           {completedCount}/4 complétés
         </span>
       </div>
+
+      {/* Caméra unique pour toute la durée des tests écrits (K/A/S) — une seule demande d'autorisation */}
+      {!(knowledgeDone && attitudeDone && skillsDone) && <CameraMonitor />}
 
       {/* Progress bar */}
       <div className="flex items-center gap-2">
@@ -700,8 +716,6 @@ export function KashJourneyRunner() {
           </div>
         </div>
 
-        {!attitudeDone && <CameraMonitor />}
-
         {attitudeDone && psyResult ? (
           <div className="rounded-xl bg-emerald-500/10 border border-emerald-300/30 p-3 space-y-2">
             <p className="text-sm text-emerald-200">
@@ -792,8 +806,6 @@ export function KashJourneyRunner() {
         <p className="text-xs text-white/60 ml-11">
           Exercice pratique : réponds aux questions techniques liées à ton domaine. Le système évalue tes réponses avec scoring sémantique.
         </p>
-
-        {!skillsDone && <CameraMonitor />}
 
         {!selectedPracticalChallenge && practicalChallenges.length === 0 && (
           <p className="text-xs text-white/50 ml-11">

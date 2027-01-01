@@ -3,6 +3,8 @@
 import { Camera, CircleDot, FileText, Mic, Square } from 'lucide-react';
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import type { ForwardedRef } from 'react';
+import { createFaceDetector } from '@/lib/face-detection';
+import type { FaceDetectorAdapter } from '@/lib/face-detection';
 
 export interface WebcamAudioRecorderProps {
   onCaptureComplete: (audioBase64: string, videoFramesBase64: string[], transcript: string) => void;
@@ -20,10 +22,6 @@ export interface WebcamAudioRecorderHandle {
 }
 
 export type FaceTrackingStatus = 'searching' | 'detected' | 'moving' | 'missing' | 'unsupported';
-
-type FaceDetectorLike = {
-  detect: (input: HTMLVideoElement) => Promise<Array<{ boundingBox?: DOMRectReadOnly }>>;
-};
 
 type SpeechRecognitionLike = {
   continuous: boolean;
@@ -96,7 +94,8 @@ function WebcamAudioRecorderBase({
   const videoFramesRef = useRef<string[]>([]);
   const transcriptRef = useRef('');
   const currentTranscriptRef = useRef('');
-  const faceDetectorRef = useRef<FaceDetectorLike | null>(null);
+  const faceDetectorRef = useRef<FaceDetectorAdapter | null>(null);
+  const faceDetectorInitRef = useRef(false);
   const lastFaceCenterRef = useRef<{ x: number; y: number } | null>(null);
   const elapsedTimerRef = useRef<number | null>(null);
   const snapshotTimerRef = useRef<number | null>(null);
@@ -145,38 +144,35 @@ function WebcamAudioRecorderBase({
       return;
     }
 
-    if (!faceDetectorRef.current) {
-      const FaceDetectorCtor = (window as typeof window & { FaceDetector?: new () => FaceDetectorLike }).FaceDetector;
-      if (!FaceDetectorCtor) {
-        syncFaceTrackingStatus('unsupported');
-        return;
-      }
-      try {
-        faceDetectorRef.current = new FaceDetectorCtor();
-      } catch {
+    if (!faceDetectorRef.current && !faceDetectorInitRef.current) {
+      faceDetectorInitRef.current = true;
+      faceDetectorRef.current = await createFaceDetector();
+      if (!faceDetectorRef.current) {
         syncFaceTrackingStatus('unsupported');
         return;
       }
     }
 
+    const detector = faceDetectorRef.current;
+    if (!detector) {
+      syncFaceTrackingStatus('unsupported');
+      return;
+    }
+
     try {
-      const faces = await faceDetectorRef.current.detect(video);
-      if (!faces.length) {
+      const hit = await detector.detect(video);
+      if (!hit.found) {
         lastFaceCenterRef.current = null;
         syncFaceTrackingStatus('missing');
         return;
       }
 
-      const box = faces[0]?.boundingBox;
-      if (!box) {
+      if (hit.cx === undefined || hit.cy === undefined) {
         syncFaceTrackingStatus('detected');
         return;
       }
 
-      const currentCenter = {
-        x: box.x + box.width / 2,
-        y: box.y + box.height / 2,
-      };
+      const currentCenter = { x: hit.cx, y: hit.cy };
 
       const previousCenter = lastFaceCenterRef.current;
       lastFaceCenterRef.current = currentCenter;
@@ -187,7 +183,7 @@ function WebcamAudioRecorderBase({
       }
 
       const delta = Math.hypot(currentCenter.x - previousCenter.x, currentCenter.y - previousCenter.y);
-      syncFaceTrackingStatus(delta > 14 ? 'moving' : 'detected');
+      syncFaceTrackingStatus(delta > 0.045 ? 'moving' : 'detected');
     } catch {
       // If the detector fails on a specific frame, keep the last known state.
     }
@@ -518,7 +514,7 @@ function WebcamAudioRecorderBase({
               )}
 
               <div className="absolute right-4 top-4 rounded-full border border-white/10 bg-black/50 px-3 py-1 text-xs text-slate-100 backdrop-blur">
-                Visage : {faceTrackingStatus === 'detected' ? 'détecté' : faceTrackingStatus === 'moving' ? 'en mouvement' : faceTrackingStatus === 'missing' ? 'absent' : faceTrackingStatus === 'unsupported' ? 'non supporté' : 'recherche...'}
+                Visage : {faceTrackingStatus === 'detected' ? 'détecté' : faceTrackingStatus === 'moving' ? 'en mouvement' : faceTrackingStatus === 'missing' ? 'absent' : faceTrackingStatus === 'unsupported' ? 'analyse serveur' : 'recherche...'}
               </div>
 
               <div className="absolute bottom-4 left-4 rounded-full border border-white/10 bg-black/50 px-3 py-1 text-xs text-slate-100 backdrop-blur">
@@ -552,7 +548,7 @@ function WebcamAudioRecorderBase({
               {faceTrackingStatus === 'detected' && 'Visage détecté en temps réel.'}
               {faceTrackingStatus === 'moving' && 'Visage détecté avec mouvement.'}
               {faceTrackingStatus === 'missing' && 'Aucun visage détecté sur les dernières frames.'}
-              {faceTrackingStatus === 'unsupported' && 'La détection faciale native n’est pas supportée dans ce navigateur.'}
+              {faceTrackingStatus === 'unsupported' && 'Caméra active — les frames sont analysées côté serveur.'}
               {faceTrackingStatus === 'searching' && 'Recherche du visage en cours...'}
             </p>
           </div>

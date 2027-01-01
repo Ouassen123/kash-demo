@@ -7,6 +7,7 @@ import { ServiceWorkerRegister } from '../components/performance/service-worker-
 import { BrowserErrorGuard } from '../components/performance/browser-error-guard';
 import { AuthProvider } from '../lib/auth-context';
 import { TopNav } from '../components/layout/top-nav';
+import { CloudBackdrop } from '../components/layout/cloud-backdrop';
 import { AssistantPopup } from '../components/onboarding/assistant-popup';
 
 const spaceGrotesk = Space_Grotesk({ subsets: ['latin'], variable: '--font-sans' });
@@ -49,7 +50,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         </Script>
         <QueryProvider>
           <AuthProvider>
-            <div className="min-h-screen bg-[#f4f6fa]">
+            <div className="min-h-screen">
+              <CloudBackdrop />
               <TopNav />
               {children}
               <AssistantPopup />

@@ -1,13 +1,16 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { createFaceDetector } from '@/lib/face-detection';
 
 type FaceStatus = 'detected' | 'missing' | 'unsupported' | 'searching';
 
 /**
- * Lightweight camera monitor used during the written tests (Attitude & Skills).
- * Opens the webcam, shows a live preview, and reports face presence plus
- * browser focus events. It does not record anything.
+ * Lightweight camera monitor used during the written tests (K/A/S).
+ * Opens the webcam once for the whole journey, shows a live preview,
+ * and reports face presence plus browser focus events. It does not record.
+ * Face detection uses the native FaceDetector API when available and falls
+ * back to MediaPipe (CDN) on Firefox/Safari.
  */
 export function CameraMonitor() {
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -18,7 +21,7 @@ export function CameraMonitor() {
 
   useEffect(() => {
     let cancelled = false;
-    let detector: any = null;
+    let detector: Awaited<ReturnType<typeof createFaceDetector>> = null;
     let interval: ReturnType<typeof setInterval> | null = null;
 
     async function start() {
@@ -33,21 +36,16 @@ export function CameraMonitor() {
           videoRef.current.srcObject = media;
         }
 
-        const FaceDetectorCtor = (window as any).FaceDetector;
-        if (FaceDetectorCtor) {
-          detector = new FaceDetectorCtor({ fastMode: true, maxDetectedFaces: 1 });
-          interval = setInterval(async () => {
-            if (!videoRef.current || !detector) return;
-            try {
-              const faces = await detector.detect(videoRef.current);
-              setFaceStatus(faces.length > 0 ? 'detected' : 'missing');
-            } catch {
-              setFaceStatus('unsupported');
-            }
-          }, 1500);
-        } else {
+        detector = await createFaceDetector();
+        if (!detector) {
           setFaceStatus('unsupported');
+          return;
         }
+        interval = setInterval(async () => {
+          if (!videoRef.current || !detector) return;
+          const hit = await detector.detect(videoRef.current);
+          setFaceStatus(hit.found ? 'detected' : 'missing');
+        }, 1500);
       } catch {
         setPermissionDenied(true);
       }
@@ -89,7 +87,7 @@ export function CameraMonitor() {
             : faceStatus === 'missing'
               ? 'Visage absent'
               : faceStatus === 'unsupported'
-                ? 'Détection non supportée'
+                ? 'Caméra active — analyse côté serveur'
                 : 'Recherche visage…'}
         </span>
         {focusLost > 0 && (
