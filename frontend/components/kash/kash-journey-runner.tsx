@@ -276,6 +276,9 @@ export function KashJourneyRunner() {
   const pendingFinalResponsesRef = useRef<InterviewQuestionState[] | null>(null);
   const [voiceActivityStamp, setVoiceActivityStamp] = useState(0);
   const [interviewRecorderRunning, setInterviewRecorderRunning] = useState(false);
+  const [micVoiceActive, setMicVoiceActive] = useState(false);
+  const [speechSupported, setSpeechSupported] = useState<boolean | null>(null);
+  const voiceIdleTimerRef = useRef<number | null>(null);
   const [faceTrackingStatus, setFaceTrackingStatus] = useState<FaceTrackingStatus>('searching');
 
   // Continuous recording: single recorder for all questions
@@ -414,7 +417,7 @@ export function KashJourneyRunner() {
   const allDone = completedCount === 4;
   const currentInterviewTranscript = currentInterviewDraft.trim();
   const currentInterviewWordCount = currentInterviewTranscript ? currentInterviewTranscript.split(/\s+/).filter(Boolean).length : 0;
-  const voiceDetected = interviewRecorderRunning || currentInterviewWordCount > 0;
+  const voiceDetected = micVoiceActive || currentInterviewWordCount > 0;
   const voiceBadgeClass = voiceDetected
     ? 'border-emerald-400/30 bg-emerald-500/15 text-emerald-100'
     : 'border-rose-400/30 bg-rose-500/10 text-rose-100';
@@ -440,9 +443,19 @@ export function KashJourneyRunner() {
           ? 'border-amber-400/30 bg-amber-500/15 text-amber-100'
           : 'border-white/10 bg-white/5 text-white/70';
 
-  const interviewReady = useMemo(() => {
-    return currentInterviewTranscript.length >= 10;
-  }, [currentInterviewTranscript]);
+  const handleInterviewVoiceActivity = useCallback((level: number) => {
+    if (level < 0.015) return;
+    setMicVoiceActive(true);
+    setVoiceActivityStamp(Date.now());
+    if (voiceIdleTimerRef.current !== null) {
+      window.clearTimeout(voiceIdleTimerRef.current);
+    }
+    voiceIdleTimerRef.current = window.setTimeout(() => setMicVoiceActive(false), 1200);
+  }, []);
+
+  const handleSpeechSupportChange = useCallback((supported: boolean) => {
+    setSpeechSupported(supported);
+  }, []);
 
   const updateCurrentInterviewResponse = useCallback((patch: Partial<InterviewQuestionState>) => {
     setInterviewResponses((previous) =>
@@ -522,7 +535,6 @@ export function KashJourneyRunner() {
 
   const handleNextInterviewQuestion = useCallback(async () => {
     if (!currentInterviewResponse || !currentInterviewQuestion) return;
-    if (!interviewReady) return;
 
     updateCurrentInterviewResponse({
       answer_text: currentInterviewDraft.trim(),
@@ -542,7 +554,7 @@ export function KashJourneyRunner() {
     ));
     setPendingFinalAnalysis(true);
     interviewRecorderRef.current?.stopRecording();
-  }, [currentInterviewDraft, currentInterviewIndex, currentInterviewQuestion, currentInterviewResponse, interviewReady, interviewResponses, updateCurrentInterviewResponse]);
+  }, [currentInterviewDraft, currentInterviewIndex, currentInterviewQuestion, currentInterviewResponse, interviewResponses, updateCurrentInterviewResponse]);
 
   async function handleUploadCv(e: FormEvent) {
     e.preventDefault();
@@ -934,6 +946,8 @@ export function KashJourneyRunner() {
               onTranscriptChange={handleInterviewTranscriptChange}
               onRecordingStateChange={handleInterviewRecordingStateChange}
               onFaceDetectionChange={handleFaceDetectionChange}
+              onVoiceActivity={handleInterviewVoiceActivity}
+              onSpeechSupportChange={handleSpeechSupportChange}
               onCaptureComplete={handleInterviewCaptureComplete}
             />
 
@@ -1012,11 +1026,23 @@ export function KashJourneyRunner() {
                 </div>
                 <p className="flex items-center gap-2 text-white/50 uppercase tracking-widest">
                   <Sparkles className="h-3.5 w-3.5 text-cyan-300" />
-                  Transcription reconnue en continu
+                  Ta réponse — voix transcrite ou texte saisi
                 </p>
-                <p className="mt-2 text-sm text-white/90">
-                  {currentInterviewTranscript || 'Aucune transcription pour le moment. Lance l’enregistrement puis parle : le texte peut arriver avec un petit délai selon le navigateur.'}
-                </p>
+                <textarea
+                  value={currentInterviewDraft}
+                  onChange={(event) => setCurrentInterviewDraft(event.target.value)}
+                  rows={3}
+                  placeholder={speechSupported === false
+                    ? 'Ton navigateur ne transcrit pas la voix : tape ta réponse ici (l’audio reste enregistré et analysé).'
+                    : 'Parle : la transcription apparaît ici. Tu peux aussi modifier ou taper ta réponse.'}
+                  className="mt-2 w-full rounded-lg border border-white/10 bg-black/20 px-3 py-2 text-sm text-white/90 placeholder-white/30 outline-none focus:border-cyan-400/50"
+                />
+                {speechSupported === false && (
+                  <p className="rounded-lg border border-amber-400/30 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-100">
+                    Firefox ne fournit pas la transcription vocale — l’audio est quand même enregistré pour l’analyse prosodique.
+                    Tu peux taper ta réponse ci-dessus ou passer directement à la question suivante.
+                  </p>
+                )}
                 <div className="flex items-center gap-1.5 pt-1">
                   <span className={`h-2 w-2 rounded-full ${voiceDetected ? 'bg-emerald-300 animate-pulse' : 'bg-rose-300'}`} />
                   <span className="h-1.5 w-10 rounded-full bg-white/10 overflow-hidden">
@@ -1078,7 +1104,7 @@ export function KashJourneyRunner() {
                 <button
                   type="button"
                   onClick={handleNextInterviewQuestion}
-                  disabled={!interviewReady || interviewAnalysisLoading}
+                  disabled={interviewAnalysisLoading}
                   className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-white px-5 py-3 text-sm font-semibold text-midnight shadow-lg shadow-cyan-950/20 transition hover:bg-mist disabled:cursor-not-allowed disabled:bg-white/30 disabled:text-white/70 sm:w-auto"
                 >
                   <Mic className="h-3.5 w-3.5" />
@@ -1086,11 +1112,9 @@ export function KashJourneyRunner() {
                 </button>
               </div>
 
-              {!interviewReady && (
-                <p className="text-xs text-yellow-300/80">
-                  Parle à voix haute puis clique sur « Question suivante » pour enregistrer ta réponse et passer à la suite.
-                </p>
-              )}
+              <p className="text-xs text-yellow-300/80">
+                Parle à voix haute ou tape ta réponse, puis clique sur « Question suivante » — tu peux aussi passer sans répondre.
+              </p>
             </div>
           </div>
         )}

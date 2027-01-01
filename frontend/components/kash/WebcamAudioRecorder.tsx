@@ -11,6 +11,8 @@ export interface WebcamAudioRecorderProps {
   onTranscriptChange?: (transcript: string) => void;
   onRecordingStateChange?: (isRecording: boolean) => void;
   onFaceDetectionChange?: (status: FaceTrackingStatus) => void;
+  onVoiceActivity?: (level: number) => void;
+  onSpeechSupportChange?: (supported: boolean) => void;
   snapshotIntervalMs?: number;
   className?: string;
   title?: string;
@@ -73,6 +75,8 @@ function WebcamAudioRecorderBase({
   onTranscriptChange,
   onRecordingStateChange,
   onFaceDetectionChange,
+  onVoiceActivity,
+  onSpeechSupportChange,
 }: WebcamAudioRecorderProps, ref: ForwardedRef<WebcamAudioRecorderHandle>) {
   const [isInitializing, setIsInitializing] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
@@ -99,6 +103,8 @@ function WebcamAudioRecorderBase({
   const lastFaceCenterRef = useRef<{ x: number; y: number } | null>(null);
   const elapsedTimerRef = useRef<number | null>(null);
   const snapshotTimerRef = useRef<number | null>(null);
+  const audioLevelTimerRef = useRef<number | null>(null);
+  const audioContextRef = useRef<AudioContext | null>(null);
   const emitResultRef = useRef(false);
 
   const formattedTime = useMemo(() => formatDuration(elapsedSeconds), [elapsedSeconds]);
@@ -135,6 +141,14 @@ function WebcamAudioRecorderBase({
     if (snapshotTimerRef.current !== null) {
       window.clearInterval(snapshotTimerRef.current);
       snapshotTimerRef.current = null;
+    }
+    if (audioLevelTimerRef.current !== null) {
+      window.clearInterval(audioLevelTimerRef.current);
+      audioLevelTimerRef.current = null;
+    }
+    if (audioContextRef.current) {
+      void audioContextRef.current.close().catch(() => undefined);
+      audioContextRef.current = null;
     }
   }, []);
 
@@ -318,6 +332,31 @@ function WebcamAudioRecorderBase({
         throw new Error('Aucun micro n’a été détecté.');
       }
 
+      const AudioContextCtor = window.AudioContext
+        ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (AudioContextCtor && onVoiceActivity) {
+        try {
+          const audioContext = new AudioContextCtor();
+          audioContextRef.current = audioContext;
+          const source = audioContext.createMediaStreamSource(stream);
+          const analyser = audioContext.createAnalyser();
+          analyser.fftSize = 512;
+          source.connect(analyser);
+          const timeData = new Uint8Array(analyser.fftSize);
+          audioLevelTimerRef.current = window.setInterval(() => {
+            analyser.getByteTimeDomainData(timeData);
+            let sum = 0;
+            for (let i = 0; i < timeData.length; i += 1) {
+              const v = (timeData[i] - 128) / 128;
+              sum += v * v;
+            }
+            onVoiceActivity(Math.sqrt(sum / timeData.length));
+          }, 150);
+        } catch {
+          // Level metering is best-effort; recording continues without it.
+        }
+      }
+
       const audioOnlyStream = new MediaStream(audioTracks);
       const mimeType = pickSupportedAudioMimeType();
       const recorder = mimeType ? new MediaRecorder(audioOnlyStream, { mimeType }) : new MediaRecorder(audioOnlyStream);
@@ -333,6 +372,7 @@ function WebcamAudioRecorderBase({
 
       const recognition = SpeechRecognitionCtor ? new SpeechRecognitionCtor() : null;
       speechRecognitionRef.current = recognition;
+      onSpeechSupportChange?.(Boolean(recognition));
       recognitionStopRequestedRef.current = false;
       transcriptRef.current = '';
       resetTranscript();
@@ -448,7 +488,7 @@ function WebcamAudioRecorderBase({
     } finally {
       setIsInitializing(false);
     }
-  }, [captureFrame, clearTimers, detectFacePresence, detachStream, finalizeCapture, isInitializing, isRecording, onTranscriptChange, resetTranscript, snapshotIntervalMs, syncFaceTrackingStatus, syncRecordingState, syncTranscript]);
+  }, [captureFrame, clearTimers, detectFacePresence, detachStream, finalizeCapture, isInitializing, isRecording, onSpeechSupportChange, onTranscriptChange, onVoiceActivity, resetTranscript, snapshotIntervalMs, syncFaceTrackingStatus, syncRecordingState, syncTranscript]);
 
   useEffect(() => {
     return () => {
